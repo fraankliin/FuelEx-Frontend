@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GasFlow — Sistema de Estación de Servicio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── TOKENS ── */
+    :root {
+      --bg:        #0a0c0f;
+      --surface:   #111418;
+      --border:    #1e2328;
+      --border-hi: #2e343c;
+      --accent:    #f5a623;
+      --accent2:   #e05c1a;
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --blue:      #38bdf8;
+      --muted:     #4a5568;
+      --text:      #d1d5db;
+      --text-dim:  #6b7280;
+      --mono:      'Share Tech Mono', monospace;
+      --sans:      'Barlow Condensed', sans-serif;
+      --body:      'Barlow', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ── BACKGROUND GRID ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(245,166,35,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245,166,35,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── SCANLINES ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,.08) 2px,
+        rgba(0,0,0,.08) 4px
+      );
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 24px 60px; }
+
+   /* ── TOPBAR ── */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 40px;
+    }
+
+    .logo { display: flex; align-items: baseline; gap: 10px; }
+    .logo-mark { font-family: var(--sans); font-weight: 900; font-size: 28px; letter-spacing: -1px; color: #fff; text-transform: uppercase; }
+    .logo-mark span { color: var(--accent); }
+    .logo-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+
+    .topbar-status { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--green); }
+    .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.5)}50%{opacity:.6;box-shadow:0 0 0 5px rgba(34,197,94,0)}}
+
+    /* ── NAV ── */
+    .nav {
+      display: flex; gap: 2px; margin-bottom: 48px;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 4px; border-radius: 4px; width: fit-content;
+    }
+    .nav a {
+      font-family: var(--sans); font-weight: 600; font-size: 13px;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      color: var(--text-dim); text-decoration: none;
+      padding: 8px 18px; border-radius: 2px; transition: all .2s;
+    }
+    .nav a:hover { color: var(--text); background: var(--border); }
+    .nav a.active { color: var(--bg); background: var(--accent); }
+
+    /* ── HERO CON TICK ── */
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 40px;
+      margin-bottom: 40px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 32px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+
+    .hero-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .hero-title {
+      font-family: var(--sans);
+      font-weight: 900;
+      font-size: clamp(32px, 5vw, 56px);
+      line-height: .95;
+      text-transform: uppercase;
+      letter-spacing: -2px;
+      color: #fff;
+    }
+
+    .hero-title em {
+      font-style: normal;
+      color: transparent;
+      -webkit-text-stroke: 1px var(--accent);
+    }
+
+    .tick-display {
+      text-align: right;
+    }
+
+    .tick-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .tick-value {
+      font-family: var(--sans);
+      font-weight: 900;
+      font-size: 72px;
+      line-height: 1;
+      letter-spacing: -3px;
+      color: var(--accent);
+      text-shadow: 0 0 30px rgba(245,166,35,.3);
+    }
+
+    .tick-unit {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--text-dim);
+      margin-top: 4px;
+      letter-spacing: 2px;
+    }
+
+    /* ── METRICS GRID ── */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 2px;
+      margin-bottom: 2px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 28px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .2s, transform .2s;
+    }
+
+    .card:hover { border-color: var(--border-hi); transform: translateY(-2px); }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform .3s;
+    }
+
+    .card:hover::before { transform: scaleX(1); }
+
+    .card-icon {
+      font-size: 28px;
+      margin-bottom: 16px;
+      display: block;
+    }
+
+    .card-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .card-value {
+      font-family: var(--sans);
+      font-weight: 900;
+      font-size: 52px;
+      line-height: 1;
+      letter-spacing: -2px;
+      color: #fff;
+    }
+
+    .card-value.accent { color: var(--accent); }
+    .card-value.green  { color: var(--green); }
+    .card-value.red    { color: var(--red); }
+    .card-value.blue   { color: var(--blue); }
+
+    .card-sub {
+      font-family: var(--body);
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 8px;
+    }
+
+    .card-corner {
+      position: absolute;
+      bottom: 16px;
+      right: 20px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--border-hi);
+      letter-spacing: 1px;
+    }
+
+    /* ── PUMPS ROW ── */
+    .pumps-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 2px;
+      margin-bottom: 2px;
+    }
+
+    .pump-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color .2s;
+    }
+
+    .pump-card:hover { border-color: var(--border-hi); }
+
+    .pump-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pump-id {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .pump-badge {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 2px;
+    }
+
+    .pump-badge.libre    { background: rgba(34,197,94,.1);  color: var(--green); border: 1px solid rgba(34,197,94,.3); }
+    .pump-badge.ocupada  { background: rgba(245,166,35,.1); color: var(--accent); border: 1px solid rgba(245,166,35,.3); }
+    .pump-badge.inactiva { background: rgba(107,114,128,.1); color: var(--muted); border: 1px solid rgba(107,114,128,.3); }
+
+    .pump-name {
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 22px;
+      letter-spacing: -0.5px;
+      color: #fff;
+    }
+
+    .pump-vehicle {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pump-time-left {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pump-time-left .time {
+      color: var(--green);
+      font-weight: bold;
+    }
+
+    .pump-bar-track {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .pump-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--green);
+      transition: width .3s ease;
+    }
+
+    .pump-bar-fill.busy { background: var(--accent); animation: shimmer 1.5s infinite; }
+
+    @keyframes shimmer {
+      0%   { opacity: 1; }
+      50%  { opacity: .5; }
+      100% { opacity: 1; }
+    }
+
+    /* ── BOTTOM GRID ── */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      margin-top: 2px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 28px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-title {
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #fff;
+    }
+
+    .panel-count {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: rgba(245,166,35,.1);
+      border: 1px solid rgba(245,166,35,.2);
+      padding: 3px 10px;
+      border-radius: 2px;
+    }
+
+    /* ── QUEUE LIST ── */
+    .queue-list { display: flex; flex-direction: column; gap: 6px; max-height: 400px; overflow-y: auto; }
+
+    .queue-item {
+      display: grid;
+      grid-template-columns: 32px 1fr auto auto;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      font-family: var(--mono);
+      font-size: 12px;
+      transition: border-color .2s;
+      animation: slideIn .3s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-10px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .queue-item:hover { border-color: var(--border-hi); }
+
+    .queue-pos {
+      font-size: 10px;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    .queue-plate {
+      font-weight: bold;
+      color: #fff;
+      letter-spacing: 2px;
+      font-size: 13px;
+    }
+
+    .queue-liters {
+      color: var(--accent);
+      font-size: 11px;
+    }
+
+    .queue-arrival {
+      color: var(--text-dim);
+      font-size: 10px;
+    }
+
+    .queue-status {
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--red);
+    }
+
+    /* ── TRANSACTION TABLE ── */
+    .tx-table { width: 100%; border-collapse: collapse; }
+    .tx-table th {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      text-align: left;
+      padding: 0 0 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tx-table td {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tx-table tr:last-child td { border-bottom: none; }
+    .tx-table .plate { color: #fff; font-weight: bold; letter-spacing: 1px; }
+    .tx-table .pump  { color: var(--blue); }
+    .tx-table .liters { color: var(--accent); }
+    .tx-table .ok { color: var(--green); }
+
+    /* ── CONTROL PANEL ── */
+    .control-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-top: 2px;
+      padding: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 40px;
+    }
+
+    .control-info { flex: 1; }
+
+    .control-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .control-title {
+      font-family: var(--sans);
+      font-weight: 900;
+      font-size: 32px;
+      letter-spacing: -1px;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    .control-desc {
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-top: 6px;
+      max-width: 480px;
+      line-height: 1.6;
+    }
+
+    .control-buttons {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .btn-tick {
+      font-family: var(--sans);
+      font-weight: 900;
+      font-size: 18px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--bg);
+      background: var(--accent);
+      border: none;
+      padding: 22px 56px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform .1s, box-shadow .2s;
+      clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+    }
+
+    .btn-tick::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.25) 50%, transparent 100%);
+      transform: translateX(-100%);
+      transition: transform .5s;
+    }
+
+    .btn-tick:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(245,166,35,.3); }
+    .btn-tick:hover::before { transform: translateX(100%); }
+    .btn-tick:active { transform: translateY(0); }
+
+    .btn-tick:disabled {
+      pointer-events: none;
+      background: var(--border-hi);
+      color: var(--text-dim);
+    }
+
+    .btn-tick.loading::after {
+      content: '';
+      display: inline-block;
+      width: 12px; height: 12px;
+      border: 2px solid var(--bg);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      margin-left: 10px;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .btn-auto {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text);
+      background: transparent;
+      border: 1px solid var(--border);
+      padding: 22px 32px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .btn-auto:hover { border-color: var(--border-hi); background: var(--bg); }
+
+    .btn-auto.active {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--bg);
+    }
+
+    /* ── REFRESH BTN ── */
+    .btn-refresh {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+      background: transparent;
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .btn-refresh:hover { border-color: var(--border-hi); color: var(--text); }
+
+    /* ── NOTIFICATION ── */
+    .notification {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--green);
+      padding: 16px 20px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      z-index: 100;
+      transform: translateX(120%);
+      transition: transform .3s ease;
+      max-width: 280px;
+    }
+
+    .notification.show { transform: translateX(0); }
+    .notification.error { border-left-color: var(--red); }
+
+    .notification-title {
+      font-weight: bold;
+      margin-bottom: 4px;
+      color: var(--green);
+    }
+
+    .notification.error .notification-title { color: var(--red); }
+
+    /* ── FOOTER ── */
+    .footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .footer-txt {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+    }
+
+    /* ── EMPTY STATE ── */
+    .empty {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 30px;
+      letter-spacing: 1px;
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .pumps-row { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .hero { grid-template-columns: 1fr; }
+      .control-panel { flex-direction: column; align-items: flex-start; }
+      .control-buttons { width: 100%; }
+      .btn-tick { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+   <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="logo">
+      <div>
+        <div class="logo-mark">Gas<span>Flow</span></div>
+        <div class="logo-sub">Sistema de Gestión de Estación</div>
+      </div>
+    </div>
+    <div class="topbar-status"><div class="pulse-dot"></div>SISTEMA OPERATIVO</div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav">
+    <a href="index.html" class="active">Dashboard</a>
+    <a href="vehicles.html" >Vehículos</a>
+    <a href="queue.html">Cola</a>
+    <a href="pumps.html">Bombas</a>
+    <a href="transactions.html">Transacciones</a>
+    <a href="simulation.html">Simulación</a>
+  </nav>
+
+  <!-- HERO CON TICK DISPLAY -->
+  <section class="hero">
+    <div>
+      <div class="hero-label">// Panel de Control Principal</div>
+      <h1 class="hero-title">Sistema de<br><em>Simulación</em><br>por Ticks</h1>
+    </div>
+    <div class="tick-display">
+      <div class="tick-label">TICK GLOBAL</div>
+      <div class="tick-value" id="tick-value">0</div>
+      <div class="tick-unit">UNIDADES DE TIEMPO</div>
+    </div>
+  </section>
+
+  <!-- METRICS -->
+  <div class="metrics">
+    <div class="card">
+      <span class="card-icon">⏳</span>
+      <div class="card-label">En Cola</div>
+      <div class="card-value red" id="m-queue">—</div>
+      <div class="card-sub">esperando atención</div>
+      <div class="card-corner">QUE</div>
+    </div>
+    <div class="card">
+      <span class="card-icon">⚡</span>
+      <div class="card-label">En Servicio</div>
+      <div class="card-value accent" id="m-service">—</div>
+      <div class="card-sub">siendo atendidos</div>
+      <div class="card-corner">SRV</div>
+    </div>
+    <div class="card">
+      <span class="card-icon">✓</span>
+      <div class="card-label">Finalizados</div>
+      <div class="card-value green" id="m-finished">—</div>
+      <div class="card-sub">completados</div>
+      <div class="card-corner">FIN</div>
+    </div>
+    <div class="card">
+      <span class="card-icon">⛽</span>
+      <div class="card-label">Bombas Libres</div>
+      <div class="card-value blue" id="m-pumps-free">—</div>
+      <div class="card-sub" id="m-pumps-total">de — totales</div>
+      <div class="card-corner">PMP</div>
+    </div>
+  </div>
+
+  <!-- PUMPS STATUS -->
+  <div class="pumps-row" id="pumps-grid">
+    <!-- populated by JS -->
+  </div>
+
+  <!-- BOTTOM GRID -->
+  <div class="bottom-grid">
+
+    <!-- QUEUE PANEL -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Cola de Espera</div>
+        <span class="panel-count" id="queue-count">0 vehículos</span>
+      </div>
+      <div class="queue-list" id="queue-list">
+        <div class="empty">Sin vehículos en cola</div>
+      </div>
+    </div>
+
+    <!-- TRANSACTIONS PANEL -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Últimas Transacciones</div>
+        <button class="btn-refresh" onclick="loadAll()" style="border:none;background:transparent;padding:0;">
+          <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim);letter-spacing:1px;">VER TODAS →</span>
+        </button>
+      </div>
+      <table class="tx-table">
+        <thead>
+          <tr>
+            <th>Placa</th>
+            <th>Bomba</th>
+            <th>Litros</th>
+            <th>T.Servicio</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="tx-body">
+          <tr><td colspan="5"><div class="empty">Sin transacciones</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- CONTROL PANEL -->
+  <div class="control-panel">
+    <div class="control-info">
+      <div class="control-label">// Control de Simulación</div>
+      <div class="control-title">Avanzar Tick de Tiempo</div>
+      <div class="control-desc">
+        Ejecuta un tick de simulación: actualiza tiempos de servicio, finaliza vehículos y asigna nuevos a bombas disponibles.
+      </div>
+    </div>
+    <div class="control-buttons">
+      <button class="btn-auto" id="btn-auto" onclick="toggleAuto()">
+        🤖 AUTO RUN
+      </button>
+      <button class="btn-tick" id="btn-tick" onclick="runTick()">
+        ▶ NEXT TICK
+      </button>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="footer-txt">GASFLOW v1.0.0 — API BASE: <span id="api-base">localhost:8000</span></div>
+  </footer>
+
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notification" id="notif">
+  <div class="notification-title" id="notif-title">Título</div>
+  <div id="notif-msg">Mensaje</div>
+</div>
+
+<script>
+  /* ── CONFIG ── */
+  const API = 'http://127.0.0.1:8000'; // ← cambia según tu backend
+  let autoRunInterval = null;
+
+  /* ── NOTIFICATION ── */
+  let notifTimer;
+  function showNotif(title, msg, isError = false) {
+    const el = document.getElementById('notif');
+    el.classList.toggle('error', isError);
+    document.getElementById('notif-title').textContent = title;
+    document.getElementById('notif-msg').textContent = msg;
+    el.classList.add('show');
+    clearTimeout(notifTimer);
+    notifTimer = setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  /* ── FETCH HELPERS ── */
+  async function apiFetch(path) {
+    const res = await fetch(API + path);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  async function apiPost(path) {
+    const res = await fetch(API + path, { method: 'POST' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  /* ── RENDER PUMPS ── */
+  function renderPumps(pumps) {
+    const grid = document.getElementById('pumps-grid');
+    if (!pumps || !pumps.length) { 
+      grid.innerHTML = '<div class="empty" style="grid-column:1/-1;">Sin bombas configuradas</div>'; 
+      return; 
+    }
+
+    grid.innerHTML = pumps.map((p, i) => {
+      const estado = p.estado || 'libre';
+      const isBusy = estado === 'ocupada';
+      const vehiculo = p.id_vehiculo_actual = p.placa;
+      const tiempoRestante = p.tiempo_restante ?? 0;
+      
+      // Calcular progreso basado en transacción activa
+      let progress = 0;
+      if (isBusy && p.transaccion_activa) {
+        const tiempoTotal = p.transaccion_activa.tiempo_servicio ?? 1;
+        const tiempoTranscurrido = tiempoTotal - tiempoRestante;
+        progress = Math.max(0, Math.min(100, (tiempoTranscurrido / tiempoTotal) * 100));
+      }
+
+      return `
+        <div class="pump-card">
+          <div class="pump-header">
+            <span class="pump-id">// BOMBA ${String(i+1).padStart(2,'0')}</span>
+            <span class="pump-badge ${estado}">${estado.toUpperCase()}</span>
+          </div>
+          <div class="pump-name">B-${String(i+1).padStart(2,'0')}</div>
+          ${isBusy ? `
+            <div class="pump-vehicle">🚗 ${vehiculo}</div>
+            <div class="pump-time-left">
+              <span>Tiempo restante:</span>
+              <span class="time">${tiempoRestante}t</span>
+            </div>
+          ` : `
+            <div class="pump-vehicle" style="color:var(--green);">✓ Disponible</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);">
+              ${p.velocidad_litro_seg}L/seg
+            </div>
+          `}
+          <div class="pump-bar-track">
+            <div class="pump-bar-fill ${isBusy ? 'busy' : ''}"
+                 style="width:${isBusy ? progress : 0}%"></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  /* ── RENDER QUEUE ── */
+  function renderQueue(queue) {
+    const list  = document.getElementById('queue-list');
+    const count = document.getElementById('queue-count');
+    
+    if (!queue || !queue.length) {
+      list.innerHTML = '<div class="empty">Sin vehículos en cola</div>';
+      count.textContent = '0 vehículos';
+      return;
+    }
+
+    count.textContent = `${queue.length} vehículo${queue.length !== 1 ? 's' : ''}`;
+
+    list.innerHTML = queue.map((q, i) => {
+      const plate  = q.placa || q.id_vehiculo.substring(0, 8);
+      const arrival = q.hora_llegada !== undefined ? `T${q.hora_llegada}` : '—';
+      const pos = q.posicion || (i + 1);
+      
+      return `
+        <div class="queue-item">
+          <span class="queue-pos">${String(pos).padStart(2,'0')}</span>
+          <span class="queue-plate">${plate}</span>
+          <span class="queue-liters">—</span>
+          <span class="queue-arrival">${arrival}</span>
+          <span class="queue-status"></span>
+        </div>`;
+    }).join('');
+  }
+
+  /* ── RENDER TRANSACTIONS ── */
+  function renderTransactions(txs) {
+    const body = document.getElementById('tx-body');
+    if (!txs || !txs.length) {
+      body.innerHTML = '<tr><td colspan="5"><div class="empty">Sin transacciones</div></td></tr>';
+      return;
+    }
+    body.innerHTML = txs.slice(-8).reverse().map((t, i) => `
+      <tr>
+        <td class="plate">${t.id_vehiculo ? t.id_vehiculo.substring(0, 8) : '—'}</td>
+        <td class="pump">B-${String(txs.length - i).padStart(2,'0')}</td>
+        <td class="liters">${t.litros_suministrados ?? '—'}L</td>
+        <td>${t.tiempo_servicio ?? '—'}t</td>
+        <td class="ok">✓ OK</td>
+      </tr>`).join('');
+  }
+
+  /* ── LOAD ALL ── */
+  async function loadAll() {
+    try {
+      const [status, queueData, pumpsData, transactionsData] = await Promise.all([
+        apiFetch('/status'),
+        apiFetch('/queue'),
+        apiFetch('/pumps'),
+        apiFetch('/transactions'),
+      ]);
+
+      // Extract data from response objects
+      const queue = queueData.queue || [];
+      const pumps = pumpsData.pumps || [];
+      const transactions = transactionsData.transactions || [];
+
+      /* Update tick display */
+      document.getElementById('tick-value').textContent = status.t_global ?? 0;
+
+      /* Update metrics */
+      // Cola: todos los vehículos en queue están esperando
+      const enCola = queue.length;
+      
+      // En servicio: bombas ocupadas
+      const enServicio = pumps.filter(p => p.estado === 'ocupada').length;
+      
+      // Finalizados: total de transacciones
+      const finalizados = transactions.length;
+
+      document.getElementById('m-queue').textContent = enCola;
+      document.getElementById('m-service').textContent = enServicio;
+      document.getElementById('m-finished').textContent = finalizados;
+
+      const pumpsFree = pumps.filter(p => p.estado === 'libre').length;
+      document.getElementById('m-pumps-free').textContent = pumpsFree;
+      document.getElementById('m-pumps-total').textContent = `de ${pumps.length} totales`;
+
+      /* Render components */
+      renderPumps(pumps);
+      renderQueue(queue);
+      renderTransactions(transactions);
+
+      document.getElementById('api-base').textContent = API.replace('http://', '');
+
+    } catch (e) {
+      console.error('Error loading data:', e);
+      showNotif('Error de conexión', 'No se pudo conectar al servidor', true);
+    }
+  }
+
+  /* ── RUN TICK ── */
+  async function runTick() {
+    const btn = document.getElementById('btn-tick');
+    btn.disabled = true;
+    btn.classList.add('loading');
+    const originalText = btn.textContent;
+    btn.textContent = 'PROCESANDO';
+
+    try {
+      const result = await apiPost('/tick');
+      showNotif('✓ Tick ejecutado', `${result.message || 'Completado'} - T${result.t_global}`);
+      await loadAll();
+    } catch (e) {
+      console.error('Error running tick:', e);
+      showNotif('Error', 'No se pudo ejecutar el tick', true);
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('loading');
+      btn.textContent = originalText;
+    }
+  }
+
+  /* ── AUTO RUN ── */
+  function toggleAuto() {
+    const btn = document.getElementById('btn-auto');
+    
+    if (autoRunInterval) {
+      // Stop auto run
+      clearInterval(autoRunInterval);
+      autoRunInterval = null;
+      btn.classList.remove('active');
+      btn.textContent = '🤖 AUTO RUN';
+      showNotif('Auto-run detenido', 'Simulación en pausa');
+    } else {
+      // Start auto run
+      autoRunInterval = setInterval(runTick, 10000); // cada 2 segundos
+      btn.classList.add('active');
+      btn.textContent = '⏸ PAUSAR';
+      showNotif('Auto-run activado', 'Ejecutando tick cada 2s');
+    }
+  }
+
+  /* ── INIT ── */
+  loadAll();
+  setInterval(() => {
+    if (!autoRunInterval) loadAll(); // solo auto-refresh si no está en auto-run
+  }, 5000);
+</script>
+</body>
+</html>

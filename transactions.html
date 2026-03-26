@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GasFlow — Transacciones</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── TOKENS ── */
+    :root {
+      --bg:        #0a0c0f;
+      --surface:   #111418;
+      --border:    #1e2328;
+      --border-hi: #2e343c;
+      --accent:    #f5a623;
+      --accent2:   #e05c1a;
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --blue:      #38bdf8;
+      --purple:    #a78bfa;
+      --muted:     #4a5568;
+      --text:      #d1d5db;
+      --text-dim:  #6b7280;
+      --mono:      'Share Tech Mono', monospace;
+      --sans:      'Barlow Condensed', sans-serif;
+      --body:      'Barlow', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(245,166,35,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245,166,35,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0,0,0,.08) 2px, rgba(0,0,0,.08) 4px
+      );
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 24px 60px; }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 40px;
+    }
+
+    .logo { display: flex; align-items: baseline; gap: 10px; }
+    .logo-mark { font-family: var(--sans); font-weight: 900; font-size: 28px; letter-spacing: -1px; color: #fff; text-transform: uppercase; }
+    .logo-mark span { color: var(--accent); }
+    .logo-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+
+    .topbar-status { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--green); }
+    .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.8s ease-in-out infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34,197,94,.5); }
+      50% { opacity: .6; box-shadow: 0 0 0 5px rgba(34,197,94,0); }
+    }
+
+    /* ── NAV ── */
+    .nav {
+      display: flex; gap: 2px; margin-bottom: 48px;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 4px; border-radius: 4px; width: fit-content;
+    }
+    .nav a {
+      font-family: var(--sans); font-weight: 600; font-size: 13px;
+      letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim);
+      text-decoration: none; padding: 8px 18px; border-radius: 2px; transition: all .2s;
+    }
+    .nav a:hover { color: var(--text); background: var(--border); }
+    .nav a.active { color: var(--bg); background: var(--accent); }
+
+    /* ── HERO ── */
+    .hero {
+      display: grid; grid-template-columns: 1fr auto;
+      align-items: end; gap: 40px; margin-bottom: 40px;
+    }
+    .hero-label { font-family: var(--mono); font-size: 11px; letter-spacing: 3px; color: var(--accent); text-transform: uppercase; margin-bottom: 12px; }
+    .hero-title { font-family: var(--sans); font-weight: 900; font-size: clamp(40px, 6vw, 72px); line-height: .95; text-transform: uppercase; letter-spacing: -2px; color: #fff; }
+    .hero-title em { font-style: normal; color: transparent; -webkit-text-stroke: 1px var(--accent); }
+    .timestamp { font-family: var(--mono); font-size: 11px; color: var(--text-dim); text-align: right; }
+    .timestamp-value { font-size: 22px; color: var(--text); display: block; margin-top: 4px; }
+
+    /* ── STATS STRIP ── */
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 2px;
+      margin-bottom: 2px;
+    }
+
+    .stat-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px 24px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .2s, transform .2s;
+    }
+
+    .stat-tile:hover { border-color: var(--border-hi); transform: translateY(-2px); }
+
+    .stat-tile::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: var(--accent); transform: scaleX(0);
+      transform-origin: left; transition: transform .3s;
+    }
+    .stat-tile:hover::before { transform: scaleX(1); }
+
+    .stat-label { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 6px; }
+    .stat-value { font-family: var(--sans); font-weight: 900; font-size: 36px; line-height: 1; letter-spacing: -1px; }
+    .stat-value.accent { color: var(--accent); }
+    .stat-value.green  { color: var(--green); }
+    .stat-value.blue   { color: var(--blue); }
+    .stat-value.purple { color: var(--purple); }
+    .stat-value.white  { color: #fff; }
+    .stat-sub { font-family: var(--mono); font-size: 10px; color: var(--text-dim); margin-top: 4px; }
+
+    /* ── FILTERS BAR ── */
+    .filters-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px 24px;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .filters-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 160px;
+      max-width: 240px;
+    }
+
+    .filter-group label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+
+    .filter-input, .filter-select {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 7px 12px;
+      outline: none;
+      transition: border-color .2s;
+      appearance: none;
+      -webkit-appearance: none;
+      border-radius: 0;
+    }
+
+    .filter-input:focus, .filter-select:focus { border-color: var(--accent); }
+    .filter-input::placeholder { color: var(--muted); }
+
+    .select-wrap {
+      position: relative;
+      flex: 1;
+    }
+
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-dim);
+      font-size: 10px;
+      pointer-events: none;
+    }
+
+    .filter-select { width: 100%; padding-right: 28px; cursor: pointer; }
+    .filter-select option { background: var(--surface); }
+
+    .filters-actions {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .btn-filter {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 8px 20px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-filter:hover { border-color: var(--border-hi); color: var(--text); }
+    .btn-filter.primary {
+      background: var(--accent);
+      color: var(--bg);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .btn-filter.primary:hover { box-shadow: 0 4px 20px rgba(245,166,35,.3); transform: translateY(-1px); }
+
+    /* ── TABLE CONTAINER ── */
+    .table-container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .table-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .table-title {
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #fff;
+    }
+
+    .table-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .table-count {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: rgba(245,166,35,.1);
+      border: 1px solid rgba(245,166,35,.2);
+      padding: 3px 10px;
+    }
+
+    .btn-export {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-export:hover { border-color: var(--green); color: var(--green); }
+
+    .btn-refresh {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+      background: transparent;
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-refresh:hover { border-color: var(--border-hi); color: var(--text); }
+
+    /* ── MAIN TABLE ── */
+    .tx-scroll { overflow-x: auto; }
+
+    .tx-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 900px;
+    }
+
+    .tx-table thead tr {
+      background: var(--bg);
+      border-bottom: 2px solid var(--border);
+    }
+
+    .tx-table th {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      text-align: left;
+      padding: 14px 16px;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      transition: color .2s;
+      position: relative;
+    }
+
+    .tx-table th:hover { color: var(--accent); }
+
+    .th-sort { display: inline-flex; align-items: center; gap: 6px; }
+    .sort-icon { font-size: 8px; opacity: 0.4; transition: opacity .2s; }
+    .tx-table th:hover .sort-icon { opacity: 1; }
+    .tx-table th.sorted-asc .sort-icon::after  { content: '▲'; color: var(--accent); }
+    .tx-table th.sorted-desc .sort-icon::after { content: '▼'; color: var(--accent); }
+    .tx-table th.sorted-asc .sort-icon,
+    .tx-table th.sorted-desc .sort-icon { opacity: 1; }
+
+    .tx-table tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .15s;
+      animation: rowIn .25s ease both;
+    }
+
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .tx-table tbody tr:hover { background: rgba(245,166,35,.04); }
+    .tx-table tbody tr:last-child { border-bottom: none; }
+
+    .tx-table td {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      padding: 13px 16px;
+      white-space: nowrap;
+    }
+
+    /* cell styles */
+    .cell-id { color: var(--text-dim); font-size: 10px; }
+    .cell-vehicle { color: #fff; font-weight: bold; letter-spacing: 2px; font-size: 12px; }
+    .cell-pump { color: var(--blue); }
+    .cell-liters { color: var(--accent); font-weight: bold; }
+    .cell-time { color: var(--text-dim); font-size: 10px; }
+    .cell-wait { color: var(--purple); }
+    .cell-service { color: var(--green); }
+
+    .badge-ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(34,197,94,.1);
+      border: 1px solid rgba(34,197,94,.25);
+      color: var(--green);
+      font-size: 9px;
+      letter-spacing: 1.5px;
+      padding: 3px 8px;
+    }
+
+    /* ── PAGINATION ── */
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .page-info { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+
+    .page-controls { display: flex; gap: 4px; align-items: center; }
+
+    .btn-page {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: all .2s;
+      min-width: 36px;
+      text-align: center;
+    }
+    .btn-page:hover:not(:disabled) { border-color: var(--border-hi); color: var(--text); }
+    .btn-page.active { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: bold; }
+    .btn-page:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .page-size-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .page-size-select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 5px 8px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* ── EMPTY ── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 80px 24px;
+      gap: 12px;
+    }
+
+    .empty-icon { font-size: 40px; opacity: .3; }
+    .empty-title { font-family: var(--sans); font-weight: 700; font-size: 20px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+    .empty-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+
+    /* ── LOADING ── */
+    .loading-row td {
+      padding: 40px 16px !important;
+      text-align: center;
+    }
+
+    .loader {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .loader span {
+      display: block;
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: blink 1.2s ease infinite;
+    }
+
+    .loader span:nth-child(2) { animation-delay: .2s; }
+    .loader span:nth-child(3) { animation-delay: .4s; }
+
+    @keyframes blink {
+      0%, 80%, 100% { opacity: .2; }
+      40% { opacity: 1; }
+    }
+
+    /* ── NOTIFICATION ── */
+    .notification {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 3px solid var(--green); padding: 16px 20px;
+      font-family: var(--mono); font-size: 12px; color: var(--text);
+      z-index: 100; transform: translateX(120%); transition: transform .3s ease;
+      max-width: 280px;
+    }
+    .notification.show { transform: translateX(0); }
+    .notification.error { border-left-color: var(--red); }
+    .notification-title { font-weight: bold; margin-bottom: 4px; color: var(--green); }
+    .notification.error .notification-title { color: var(--red); }
+
+    /* ── FOOTER ── */
+    .footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .footer-txt { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a { font-family: var(--mono); font-size: 10px; color: var(--text-dim); text-decoration: none; letter-spacing: 1px; text-transform: uppercase; transition: color .2s; }
+    .footer-links a:hover { color: var(--accent); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      .stats-strip { grid-template-columns: repeat(2, 1fr); }
+      .hero { grid-template-columns: 1fr; }
+      .filters-bar { flex-direction: column; align-items: stretch; }
+      .filter-group { max-width: 100%; }
+      .filters-actions { margin-left: 0; }
+      .pagination { flex-direction: column; gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="logo">
+      <div>
+        <div class="logo-mark">Gas<span>Flow</span></div>
+        <div class="logo-sub">Sistema de Gestión de Estación</div>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <div class="pulse-dot"></div>
+      SISTEMA OPERATIVO
+    </div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav">
+    <a href="index.html">Dashboard</a>
+    <a href="vehicles.html">Vehículos</a>
+    <a href="queue.html">Cola</a>
+    <a href="pumps.html">Bombas</a>
+    <a href="transactions.html" class="active">Transacciones</a>
+    <a href="simulation.html">Simulación</a>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div>
+      <div class="hero-label">// Resultado de Simulación</div>
+      <h1 class="hero-title">Historial<br>de <em>Trans</em><br>acciones</h1>
+      <div id="hero-meta" style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:16px;line-height:1.8">
+        Cargando datos de transacciones...
+      </div>
+    </div>
+    <div class="timestamp">
+      <span style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--text-dim);">HORA LOCAL</span>
+      <span class="timestamp-value" id="clock">--:--:--</span>
+      <div style="margin-top:8px;">
+        <button class="btn-refresh" onclick="loadTransactions()">↻ REFRESCAR</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATS STRIP -->
+  <div class="stats-strip">
+    <div class="stat-tile">
+      <div class="stat-label">Total Transacciones</div>
+      <div class="stat-value white" id="stat-total">—</div>
+      <div class="stat-sub">registradas</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Total Litros</div>
+      <div class="stat-value accent" id="stat-liters">—</div>
+      <div class="stat-sub">suministrados</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Espera Promedio</div>
+      <div class="stat-value purple" id="stat-avg-wait">—</div>
+      <div class="stat-sub">segundos</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Servicio Promedio</div>
+      <div class="stat-value green" id="stat-avg-service">—</div>
+      <div class="stat-sub">segundos</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Bombas Activas</div>
+      <div class="stat-value blue" id="stat-pumps-used">—</div>
+      <div class="stat-sub">en simulación</div>
+    </div>
+  </div>
+
+  <!-- FILTERS BAR -->
+  <div class="filters-bar">
+    <span class="filters-label">// Filtros</span>
+
+    <div class="filter-group">
+      <label>VEHÍCULO</label>
+      <input type="text" class="filter-input" id="f-vehicle" placeholder="ID o placa" oninput="applyFilters()" />
+    </div>
+
+    <div class="filter-group">
+      <label>BOMBA</label>
+      <div class="select-wrap">
+        <select class="filter-select" id="f-pump" onchange="applyFilters()">
+          <option value="">Todas</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <label>LITROS</label>
+      <div class="select-wrap">
+        <select class="filter-select" id="f-liters" onchange="applyFilters()">
+          <option value="">Todos</option>
+          <option value="0-20">0 – 20 L</option>
+          <option value="20-50">20 – 50 L</option>
+          <option value="50-100">50 – 100 L</option>
+          <option value="100+">100+ L</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="filters-actions">
+      <button class="btn-filter" onclick="clearFilters()">✕ LIMPIAR</button>
+      <button class="btn-filter primary" onclick="applyFilters()">⌕ FILTRAR</button>
+    </div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-container">
+    <div class="table-header">
+      <div class="table-title">Registro de Transacciones</div>
+      <div class="table-meta">
+        <span class="table-count" id="table-count">0 registros</span>
+        <button class="btn-export" onclick="exportCSV()">⬇ EXPORTAR CSV</button>
+      </div>
+    </div>
+
+    <div class="tx-scroll">
+      <table class="tx-table" id="tx-table">
+        <thead>
+          <tr>
+            <th onclick="sortBy('id_transaccion')"     data-col="id_transaccion">
+              <span class="th-sort">ID <span class="sort-icon"></span></span>
+            </th>
+            <th onclick="sortBy('id_vehiculo')"        data-col="id_vehiculo">
+              <span class="th-sort">VEHÍCULO <span class="sort-icon"></span></span>
+            </th>
+            <th onclick="sortBy('id_bomba')"           data-col="id_bomba">
+              <span class="th-sort">BOMBA <span class="sort-icon"></span></span>
+            </th>
+            <th onclick="sortBy('litros_suministrados')" data-col="litros_suministrados">
+              <span class="th-sort">LITROS <span class="sort-icon"></span></span>
+            </th>
+            <th onclick="sortBy('hora_inicio')"        data-col="hora_inicio">
+              <span class="th-sort">INICIO <span class="sort-icon"></span></span>
+            </th>
+            <th onclick="sortBy('hora_fin')"           data-col="hora_fin">
+              <span class="th-sort">FIN <span class="sort-icon"></span></span>
+            </th>
+            <th onclick="sortBy('tiempo_espera')"      data-col="tiempo_espera">
+              <span class="th-sort">ESPERA <span class="sort-icon"></span></span>
+            </th>
+            <th onclick="sortBy('tiempo_servicio')"    data-col="tiempo_servicio">
+              <span class="th-sort">SERVICIO <span class="sort-icon"></span></span>
+            </th>
+            <th>ESTADO</th>
+          </tr>
+        </thead>
+        <tbody id="tx-body">
+          <tr class="loading-row">
+            <td colspan="9">
+              <div style="display:flex;align-items:center;justify-content:center;gap:12px;font-family:var(--mono);font-size:11px;color:var(--text-dim);">
+                <div class="loader"><span></span><span></span><span></span></div>
+                CARGANDO TRANSACCIONES...
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- PAGINATION -->
+    <div class="pagination">
+      <div class="page-info" id="page-info">Mostrando 0 de 0 registros</div>
+      <div class="page-controls" id="page-controls"></div>
+      <div class="page-size-wrap">
+        FILAS:
+        <select class="page-size-select" id="page-size" onchange="changePageSize()">
+          <option value="15">15</option>
+          <option value="25" selected>25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="footer-txt">GASFLOW v1.0.0 — GET /transactions</div>
+    <div class="footer-links">
+      <a href="vehicles.html">Vehículos</a>
+      <a href="queue.html">Cola</a>
+      <a href="pumps.html">Bombas</a>
+      <a href="simulation.html">Simulación</a>
+    </div>
+  </footer>
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notification" id="notif">
+  <div class="notification-title" id="notif-title">Título</div>
+  <div id="notif-msg">Mensaje</div>
+</div>
+
+<script>
+  /* ── CONFIG ── */
+  const API = 'http://127.0.0.1:8000';
+
+  /* ── STATE ── */
+  let allTransactions  = [];
+  let filteredTxs      = [];
+  let currentPage      = 1;
+  let pageSize         = 25;
+  let sortCol          = 'id_transaccion';
+  let sortDir          = 'desc';
+
+  /* ── CLOCK ── */
+  function updateClock() {
+    document.getElementById('clock').textContent =
+      new Date().toLocaleTimeString('es-CO', { hour12: false });
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  /* ── NOTIFICATION ── */
+  let notifTimer;
+  function showNotif(title, msg, isError = false) {
+    const el = document.getElementById('notif');
+    el.classList.toggle('error', isError);
+    document.getElementById('notif-title').textContent = title;
+    document.getElementById('notif-msg').textContent = msg;
+    el.classList.add('show');
+    clearTimeout(notifTimer);
+    notifTimer = setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  /* ── LOAD ── */
+  async function loadTransactions() {
+    document.getElementById('tx-body').innerHTML = `
+      <tr class="loading-row">
+        <td colspan="9">
+          <div style="display:flex;align-items:center;justify-content:center;gap:12px;font-family:var(--mono);font-size:11px;color:var(--text-dim);">
+            <div class="loader"><span></span><span></span><span></span></div>
+            CARGANDO TRANSACCIONES...
+          </div>
+        </td>
+      </tr>`;
+
+    try {
+      const res = await fetch(`${API}/transactions`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      // La respuesta es: { transactions: [...] }
+      allTransactions = data.transactions || [];
+      onDataLoaded();
+    } catch (e) {
+      showNotif('Error', e.message, true);
+      allTransactions = [];
+      onDataLoaded();
+    }
+  }
+
+  function onDataLoaded() {
+    populatePumpFilter();
+    computeStats();
+    applyFilters();
+    document.getElementById('hero-meta').innerHTML =
+      `ÚLTIMA ACTUALIZACIÓN: ${new Date().toLocaleTimeString('es-CO', {hour12:false})}<br>API: ${API}`;
+  }
+
+  /* ── POPULATE PUMP FILTER ── */
+  function populatePumpFilter() {
+    const sel   = document.getElementById('f-pump');
+    const pumps = [...new Set(allTransactions.map(t => t.id_bomba).filter(Boolean))].sort();
+    sel.innerHTML = '<option value="">Todas</option>' +
+      pumps.map(p => `<option value="${p}">${String(p).substring(0, 8)}</option>`).join('');
+  }
+
+  /* ── COMPUTE STATS ── */
+  function computeStats() {
+    const txs = allTransactions;
+    if (!txs.length) {
+      document.getElementById('stat-total').textContent = 0;
+      document.getElementById('stat-liters').textContent = '—';
+      document.getElementById('stat-avg-wait').textContent = '—';
+      document.getElementById('stat-avg-service').textContent = '—';
+      document.getElementById('stat-pumps-used').textContent = 0;
+      return;
+    }
+
+    const totalLiters   = txs.reduce((a, t) => a + (t.litros_suministrados || 0), 0);
+    const avgWait       = txs.reduce((a, t) => a + (t.tiempo_espera || 0), 0) / txs.length;
+    const avgService    = txs.reduce((a, t) => a + (t.tiempo_servicio || 0), 0) / txs.length;
+    const pumpsUsed     = new Set(txs.map(t => t.id_bomba).filter(Boolean)).size;
+
+    document.getElementById('stat-total').textContent      = txs.length;
+    document.getElementById('stat-liters').textContent     = totalLiters.toFixed(0) + 'L';
+    document.getElementById('stat-avg-wait').textContent   = avgWait.toFixed(1) + 's';
+    document.getElementById('stat-avg-service').textContent= avgService.toFixed(1) + 's';
+    document.getElementById('stat-pumps-used').textContent = pumpsUsed;
+  }
+
+  /* ── FILTERS ── */
+  function applyFilters() {
+    const vehicle = document.getElementById('f-vehicle').value.trim().toLowerCase();
+    const pump    = document.getElementById('f-pump').value;
+    const liters  = document.getElementById('f-liters').value;
+
+    filteredTxs = allTransactions.filter(t => {
+      const tVehicle = (t.id_vehiculo || '').toLowerCase();
+      if (vehicle && !tVehicle.includes(vehicle)) return false;
+      if (pump && t.id_bomba !== pump) return false;
+
+      if (liters) {
+        const l = t.litros_suministrados || 0;
+        if (liters === '0-20'   && !(l >= 0   && l < 20))  return false;
+        if (liters === '20-50'  && !(l >= 20  && l < 50))  return false;
+        if (liters === '50-100' && !(l >= 50  && l < 100)) return false;
+        if (liters === '100+'   && !(l >= 100))            return false;
+      }
+
+      return true;
+    });
+
+    sortData();
+    currentPage = 1;
+    renderTable();
+  }
+
+  function clearFilters() {
+    document.getElementById('f-vehicle').value = '';
+    document.getElementById('f-pump').value    = '';
+    document.getElementById('f-liters').value  = '';
+    applyFilters();
+  }
+
+  /* ── SORT ── */
+  function sortBy(col) {
+    if (sortCol === col) {
+      sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      sortCol = col;
+      sortDir = 'asc';
+    }
+    document.querySelectorAll('.tx-table th[data-col]').forEach(th => {
+      th.classList.remove('sorted-asc', 'sorted-desc');
+      if (th.dataset.col === col) {
+        th.classList.add(sortDir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+      }
+    });
+    sortData();
+    renderTable();
+  }
+
+  function sortData() {
+    filteredTxs.sort((a, b) => {
+      let av = a[sortCol] ?? '';
+      let bv = b[sortCol] ?? '';
+      if (typeof av === 'string') av = av.toLowerCase();
+      if (typeof bv === 'string') bv = bv.toLowerCase();
+      if (av < bv) return sortDir === 'asc' ? -1 : 1;
+      if (av > bv) return sortDir === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }
+
+  /* ── RENDER TABLE ── */
+  function renderTable() {
+    const total = filteredTxs.length;
+    const start = (currentPage - 1) * pageSize;
+    const end   = Math.min(start + pageSize, total);
+    const page  = filteredTxs.slice(start, end);
+
+    document.getElementById('table-count').textContent =
+      `${total} registro${total !== 1 ? 's' : ''}`;
+
+    document.getElementById('page-info').textContent =
+      `Mostrando ${total ? start + 1 : 0}–${end} de ${total} registros`;
+
+    const tbody = document.getElementById('tx-body');
+
+    if (!page.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="9">
+            <div class="empty-state">
+              <div class="empty-icon">📋</div>
+              <div class="empty-title">Sin transacciones</div>
+              <div class="empty-sub">Intenta ajustar los filtros o ejecuta una simulación</div>
+            </div>
+          </td>
+        </tr>`;
+    } else {
+      tbody.innerHTML = page.map((t, idx) => {
+        const vehicle = t.id_vehiculo ? t.id_vehiculo.substring(0, 8) : '—';
+        const pump    = t.id_bomba ? String(t.id_bomba).substring(0, 8) : '—';
+        const liters  = t.litros_suministrados != null ? `${parseFloat(t.litros_suministrados).toFixed(2)} L` : '—';
+        const inicio  = t.hora_inicio != null ? `${t.hora_inicio}s` : '—';
+        const fin     = t.hora_fin != null ? `${t.hora_fin}s` : '—';
+        const espera  = t.tiempo_espera != null ? `${t.tiempo_espera}s` : '—';
+        const serv    = t.tiempo_servicio != null ? `${t.tiempo_servicio}s` : '—';
+
+        return `<tr style="animation-delay:${idx * 0.02}s">
+          <td class="cell-id">#${String(t.id_transaccion || start + idx + 1).substring(0, 8)}</td>
+          <td class="cell-vehicle">${vehicle}</td>
+          <td class="cell-pump">B-${pump}</td>
+          <td class="cell-liters">${liters}</td>
+          <td class="cell-time">${inicio}</td>
+          <td class="cell-time">${fin}</td>
+          <td class="cell-wait">${espera}</td>
+          <td class="cell-service">${serv}</td>
+          <td><span class="badge-ok">✓ OK</span></td>
+        </tr>`;
+      }).join('');
+    }
+
+    renderPagination(total);
+  }
+
+  /* ── PAGINATION ── */
+  function renderPagination(total) {
+    const totalPages = Math.ceil(total / pageSize);
+    const ctrl = document.getElementById('page-controls');
+
+    if (totalPages <= 1) { ctrl.innerHTML = ''; return; }
+
+    let html = `<button class="btn-page" onclick="goPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>‹</button>`;
+
+    const range = paginationRange(currentPage, totalPages);
+    range.forEach(p => {
+      if (p === '…') {
+        html += `<span style="font-family:var(--mono);font-size:11px;color:var(--text-dim);padding:0 6px;">…</span>`;
+      } else {
+        html += `<button class="btn-page ${p === currentPage ? 'active' : ''}" onclick="goPage(${p})">${p}</button>`;
+      }
+    });
+
+    html += `<button class="btn-page" onclick="goPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>›</button>`;
+    ctrl.innerHTML = html;
+  }
+
+  function paginationRange(cur, total) {
+    if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
+    if (cur <= 4) return [1,2,3,4,5,'…',total];
+    if (cur >= total - 3) return [1,'…',total-4,total-3,total-2,total-1,total];
+    return [1,'…',cur-1,cur,cur+1,'…',total];
+  }
+
+  function goPage(p) {
+    const totalPages = Math.ceil(filteredTxs.length / pageSize);
+    if (p < 1 || p > totalPages) return;
+    currentPage = p;
+    renderTable();
+    document.querySelector('.table-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function changePageSize() {
+    pageSize    = parseInt(document.getElementById('page-size').value);
+    currentPage = 1;
+    renderTable();
+  }
+
+  /* ── EXPORT CSV ── */
+  function exportCSV() {
+    if (!filteredTxs.length) {
+      showNotif('Sin datos', 'No hay transacciones para exportar.', true);
+      return;
+    }
+
+    const cols = ['id_transaccion','id_vehiculo','id_bomba','litros_suministrados','hora_inicio','hora_fin','tiempo_espera','tiempo_servicio'];
+    const header = cols.join(',');
+    const rows = filteredTxs.map(t => cols.map(c => t[c] ?? '').join(','));
+    const csv  = [header, ...rows].join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `gasflow_transactions_${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showNotif('✓ Exportado', `${filteredTxs.length} registros descargados.`);
+  }
+
+  /* ── INIT ── */
+  loadTransactions();
+  setInterval(loadTransactions, 15000);
+</script>
+</body>
+</html>

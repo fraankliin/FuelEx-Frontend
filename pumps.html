@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GasFlow — Bombas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:        #0a0c0f;
+      --surface:   #111418;
+      --border:    #1e2328;
+      --border-hi: #2e343c;
+      --accent:    #f5a623;
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --blue:      #38bdf8;
+      --muted:     #4a5568;
+      --text:      #d1d5db;
+      --text-dim:  #6b7280;
+      --mono:      'Share Tech Mono', monospace;
+      --sans:      'Barlow Condensed', sans-serif;
+      --body:      'Barlow', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--body); min-height: 100vh; overflow-x: hidden; }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background-image: linear-gradient(rgba(245,166,35,.03) 1px,transparent 1px), linear-gradient(90deg,rgba(245,166,35,.03) 1px,transparent 1px);
+      background-size: 40px 40px; pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: ''; position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.08) 2px,rgba(0,0,0,.08) 4px);
+      pointer-events: none; z-index: 0;
+    }
+    .page { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 24px 60px; }
+
+    /* TOPBAR */
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+    .logo-mark { font-family: var(--sans); font-weight: 900; font-size: 28px; letter-spacing: -1px; color: #fff; text-transform: uppercase; }
+    .logo-mark span { color: var(--accent); }
+    .logo-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+    .topbar-status { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--green); }
+    .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse-anim 1.8s ease-in-out infinite; }
+    @keyframes pulse-anim { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.5)}50%{opacity:.6;box-shadow:0 0 0 5px rgba(34,197,94,0)} }
+
+    /* NAV */
+    .nav { display: flex; gap: 2px; margin-bottom: 48px; background: var(--surface); border: 1px solid var(--border); padding: 4px; border-radius: 4px; width: fit-content; }
+    .nav a { font-family: var(--sans); font-weight: 600; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); text-decoration: none; padding: 8px 18px; border-radius: 2px; transition: all .2s; }
+    .nav a:hover { color: var(--text); background: var(--border); }
+    .nav a.active { color: var(--bg); background: var(--accent); }
+
+    /* PAGE HEADER */
+    .page-header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 32px; margin-bottom: 40px; }
+    .page-label { font-family: var(--mono); font-size: 11px; letter-spacing: 3px; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; }
+    .page-title { font-family: var(--sans); font-weight: 900; font-size: clamp(36px,5vw,60px); line-height: .95; text-transform: uppercase; letter-spacing: -2px; color: #fff; }
+    .page-title em { font-style: normal; color: transparent; -webkit-text-stroke: 1px var(--accent); }
+    .page-header-right { text-align: right; }
+
+    /* TOGGLE */
+    .toggle-wrap { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; color: var(--text-dim); cursor: pointer; justify-content: flex-end; margin-bottom: 10px; }
+    .toggle { width: 28px; height: 15px; background: var(--border); border-radius: 8px; position: relative; transition: background .2s; }
+    .toggle.on { background: var(--green); }
+    .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left .2s; }
+    .toggle.on::after { left: 15px; }
+
+    .btn-sm { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--text-dim); background: transparent; border: 1px solid var(--border); padding: 9px 14px; cursor: pointer; text-transform: uppercase; white-space: nowrap; transition: all .2s; }
+    .btn-sm:hover { border-color: var(--border-hi); color: var(--text); }
+
+    /* SUMMARY BAR */
+    .summary-bar { display: grid; grid-template-columns: repeat(4,1fr); gap: 2px; margin-bottom: 2px; }
+    .sum-card { background: var(--surface); border: 1px solid var(--border); padding: 20px 24px; }
+    .sum-label { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 8px; }
+    .sum-value { font-family: var(--sans); font-weight: 900; font-size: 40px; line-height: 1; letter-spacing: -2px; }
+    .sum-sub { font-family: var(--mono); font-size: 10px; color: var(--text-dim); margin-top: 6px; }
+    .c-accent { color: var(--accent); }
+    .c-green  { color: var(--green); }
+    .c-red    { color: var(--red); }
+    .c-muted  { color: var(--muted); }
+
+    /* CAPACITY BAR */
+    .capacity-panel { background: var(--surface); border: 1px solid var(--border); padding: 20px 28px; margin-bottom: 2px; display: flex; align-items: center; gap: 24px; }
+    .cap-label { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; }
+    .cap-track { flex: 1; height: 8px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .cap-fill  { height: 100%; background: var(--accent); border-radius: 2px; transition: width .8s ease; position: relative; overflow: hidden; }
+    .cap-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,transparent 0%,rgba(255,255,255,.3) 50%,transparent 100%); animation: shim 2s linear infinite; }
+    @keyframes shim { from{transform:translateX(-100%)} to{transform:translateX(200%)} }
+    .cap-pct { font-family: var(--sans); font-weight: 900; font-size: 22px; color: var(--accent); white-space: nowrap; }
+
+    /* PUMPS GRID */
+    .pumps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 2px; }
+
+    /* PUMP CARD */
+    .pump-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      position: relative; overflow: hidden;
+      transition: border-color .25s, transform .2s, box-shadow .2s;
+      animation: cardIn .3s ease both;
+    }
+    @keyframes cardIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    .pump-card:hover { border-color: var(--border-hi); transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+
+    /* state-specific left border */
+    .pump-card.libre    { border-left: 3px solid var(--green); }
+    .pump-card.ocupada  { border-left: 3px solid var(--accent); }
+    .pump-card.inactiva { border-left: 3px solid var(--muted); }
+
+    /* animated glow for busy pumps */
+    .pump-card.ocupada::after {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(ellipse at top left, rgba(245,166,35,.06) 0%, transparent 60%);
+      pointer-events: none; animation: glow 2s ease-in-out infinite alternate;
+    }
+    @keyframes glow { from{opacity:.5} to{opacity:1} }
+
+    .pump-top { padding: 20px 22px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; justify-content: space-between; }
+    .pump-id-wrap { }
+    .pump-code { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 2px; margin-bottom: 6px; }
+    .pump-name { font-family: var(--sans); font-weight: 900; font-size: 36px; letter-spacing: -2px; color: #fff; line-height: 1; }
+    .pump-name .pump-num { color: var(--accent); }
+
+    /* big status badge */
+    .pump-status { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .status-dot.libre    { background: var(--green); box-shadow: 0 0 8px rgba(34,197,94,.6); animation: pulse-anim 2s infinite; }
+    .status-dot.ocupada  { background: var(--accent); box-shadow: 0 0 8px rgba(245,166,35,.6); animation: pulse-anim 1s infinite; }
+    .status-dot.inactiva { background: var(--muted); }
+    .status-label { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; }
+    .status-label.libre    { color: var(--green); }
+    .status-label.ocupada  { color: var(--accent); }
+    .status-label.inactiva { color: var(--muted); }
+
+    /* pump body */
+    .pump-body { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+
+    .metric-row { display: flex; justify-content: space-between; align-items: center; }
+    .m-label { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+    .m-value { font-family: var(--mono); font-size: 13px; color: var(--text); }
+    .m-value.hi { color: var(--accent); font-size: 15px; }
+    .m-value.green { color: var(--green); }
+    .m-value.muted { color: var(--muted); font-style: italic; }
+
+    /* speed gauge */
+    .speed-gauge { }
+    .gauge-track { height: 4px; background: var(--border); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+    .gauge-fill  { height: 100%; border-radius: 2px; transition: width .6s ease; }
+    .gauge-fill.libre    { background: var(--green); }
+    .gauge-fill.ocupada  { background: var(--accent); animation: shim 2s linear infinite; }
+    .gauge-fill.inactiva { background: var(--muted); }
+
+    /* info box */
+    .info-box { background: rgba(245,166,35,.05); border: 1px solid rgba(245,166,35,.15); padding: 10px 14px; }
+    .info-label { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+    .info-value { font-family: var(--sans); font-weight: 700; font-size: 18px; color: var(--accent); margin-top: 4px; }
+
+    /* pump footer */
+    .pump-footer { padding: 12px 22px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .pf-id   { font-family: var(--mono); font-size: 10px; color: var(--border-hi); }
+    .pf-icon { font-size: 18px; opacity: .3; }
+
+    /* EMPTY */
+    .empty-state { padding: 80px 24px; text-align: center; background: var(--surface); border: 1px solid var(--border); }
+    .empty-icon  { font-size: 48px; margin-bottom: 16px; opacity: .3; }
+    .empty-title { font-family: var(--sans); font-weight: 700; font-size: 22px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+    .empty-sub   { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+    /* refresh bar */
+    .refresh-bar { height: 2px; background: var(--border); margin-bottom: 2px; }
+    .refresh-fill { height: 100%; background: var(--accent); opacity: .5; transition: width linear; }
+
+    /* last update */
+    .update-row { display: flex; justify-content: flex-end; margin-top: 10px; }
+    .update-txt { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+
+    /* notification */
+    .notification { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--green); padding: 16px 20px; font-family: var(--mono); font-size: 12px; color: var(--text); z-index: 100; transform: translateX(120%); transition: transform .3s ease; max-width: 280px; }
+    .notification.show { transform: translateX(0); }
+    .notification.error { border-left-color: var(--red); }
+    .notification-title { font-weight: bold; margin-bottom: 4px; color: var(--green); }
+    .notification.error .notification-title { color: var(--red); }
+
+    /* footer */
+    .footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .footer-txt { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a { font-family: var(--mono); font-size: 10px; color: var(--text-dim); text-decoration: none; letter-spacing: 1px; text-transform: uppercase; transition: color .2s; }
+    .footer-links a:hover { color: var(--accent); }
+
+    @media (max-width: 800px) {
+      .summary-bar { grid-template-columns: repeat(2,1fr); }
+      .page-header { grid-template-columns: 1fr; }
+      .pumps-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div>
+      <div class="logo-mark">Gas<span>Flow</span></div>
+      <div class="logo-sub">Sistema de Gestión de Estación</div>
+    </div>
+    <div class="topbar-status"><div class="pulse-dot"></div>SISTEMA OPERATIVO</div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav">
+    <a href="index.html">Dashboard</a>
+    <a href="vehicles.html">Vehículos</a>
+    <a href="queue.html">Cola</a>
+    <a href="pumps.html" class="active">Bombas</a>
+    <a href="transactions.html">Transacciones</a>
+    <a href="simulation.html">Simulación</a>
+  </nav>
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div>
+      <div class="page-label">// Módulo 03 — RECURSOS</div>
+      <h1 class="page-title">Estado de<br><em>Bombas</em></h1>
+    </div>
+    <div class="page-header-right">
+      <div class="toggle-wrap" onclick="toggleAutoRefresh()">
+        <div class="toggle on" id="toggle-ar"></div>
+        <span id="toggle-label">AUTO-REFRESH 8s</span>
+      </div>
+      <button class="btn-sm" onclick="loadPumps(true)">↻ REFRESCAR</button>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="summary-bar">
+    <div class="sum-card">
+      <div class="sum-label">Total bombas</div>
+      <div class="sum-value c-accent" id="s-total">—</div>
+      <div class="sum-sub">en el sistema</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Libres</div>
+      <div class="sum-value c-green" id="s-libre">—</div>
+      <div class="sum-sub">disponibles ahora</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Ocupadas</div>
+      <div class="sum-value c-accent" id="s-ocupada">—</div>
+      <div class="sum-sub">en servicio</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Inactivas</div>
+      <div class="sum-value c-muted" id="s-inactiva">—</div>
+      <div class="sum-sub">fuera de servicio</div>
+    </div>
+  </div>
+
+  <!-- CAPACITY BAR -->
+  <div class="capacity-panel">
+    <span class="cap-label">CARGA DEL SISTEMA</span>
+    <div class="cap-track"><div class="cap-fill" id="cap-fill" style="width:0%"></div></div>
+    <span class="cap-pct" id="cap-pct">0%</span>
+  </div>
+
+  <!-- REFRESH BAR -->
+  <div class="refresh-bar"><div class="refresh-fill" id="refresh-fill" style="width:100%"></div></div>
+
+  <!-- PUMPS GRID -->
+  <div class="pumps-grid" id="pumps-grid"></div>
+  <div id="empty-state" class="empty-state" style="display:none">
+    <div class="empty-icon">⛽</div>
+    <div class="empty-title">Sin bombas registradas</div>
+    <div class="empty-sub">El sistema no tiene bombas configuradas</div>
+  </div>
+
+  <div class="update-row">
+    <span class="update-txt">ÚLTIMA ACTUALIZACIÓN: <span id="last-update">—</span></span>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-txt">GASFLOW v1.0.0 — GET /pumps</div>
+    <div class="footer-links">
+      <a href="index.html">Dashboard</a>
+      <a href="vehicles.html">Vehículos</a>
+      <a href="queue.html">Cola</a>
+      <a href="transactions.html">Transacciones</a>
+    </div>
+  </footer>
+</div>
+
+<div class="notification" id="notif">
+  <div class="notification-title" id="notif-title"></div>
+  <div id="notif-msg"></div>
+</div>
+
+<script>
+  const API = 'http://127.0.0.1:8000';
+  const REFRESH_MS = 8000;
+  let autoRefresh = true;
+  let arTimer;
+
+  /* ── NOTIFICATION ── */
+  let notifTimer;
+  function showNotif(title, msg, isError = false) {
+    const el = document.getElementById('notif');
+    el.classList.toggle('error', isError);
+    document.getElementById('notif-title').textContent = title;
+    document.getElementById('notif-msg').textContent   = msg;
+    el.classList.add('show');
+    clearTimeout(notifTimer);
+    notifTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  /* ── AUTO REFRESH ── */
+  function toggleAutoRefresh() {
+    autoRefresh = !autoRefresh;
+    document.getElementById('toggle-ar').classList.toggle('on', autoRefresh);
+    document.getElementById('toggle-label').textContent = autoRefresh ? 'AUTO-REFRESH 8s' : 'AUTO-REFRESH OFF';
+    if (autoRefresh) scheduleRefresh();
+    else { clearTimeout(arTimer); document.getElementById('refresh-fill').style.width = '100%'; }
+  }
+
+  function startRefreshBar() {
+    const fill = document.getElementById('refresh-fill');
+    fill.style.transition = 'none'; fill.style.width = '100%';
+    setTimeout(() => { fill.style.transition = `width ${REFRESH_MS}ms linear`; fill.style.width = '0%'; }, 50);
+  }
+
+  function scheduleRefresh() {
+    clearTimeout(arTimer);
+    startRefreshBar();
+    arTimer = setTimeout(loadPumps, REFRESH_MS);
+  }
+
+  /* ── RENDER ── */
+  function renderPumps(pumps) {
+    const grid  = document.getElementById('pumps-grid');
+    const empty = document.getElementById('empty-state');
+
+    // stats
+    const total   = pumps.length;
+    const libre   = pumps.filter(p => p.estado === 'libre').length;
+    const ocupada = pumps.filter(p => p.estado === 'ocupada').length;
+    const inact   = pumps.filter(p => p.estado === 'inactiva').length;
+    const loadPct = total > 0 ? Math.round((ocupada / (total - inact || 1)) * 100) : 0;
+
+    document.getElementById('s-total').textContent   = total;
+    document.getElementById('s-libre').textContent   = libre;
+    document.getElementById('s-ocupada').textContent = ocupada;
+    document.getElementById('s-inactiva').textContent = inact;
+    document.getElementById('cap-fill').style.width  = `${loadPct}%`;
+    document.getElementById('cap-pct').textContent   = `${loadPct}%`;
+
+    // color la barra de carga
+    const fill = document.getElementById('cap-fill');
+    fill.style.background = loadPct >= 80 ? 'var(--red)' : loadPct >= 50 ? 'var(--accent)' : 'var(--green)';
+
+    if (!total) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+    empty.style.display = 'none';
+
+    grid.innerHTML = pumps.map((p, idx) => {
+      const st    = (p.estado || 'libre').toLowerCase();
+      const vel   = p.velocidad_litro_seg || 0;
+      const num   = String(idx + 1).padStart(2, '0');
+      const tiempoRestante = p.tiempo_restante || 0;
+
+      // status labels
+      const statusText = st === 'libre' ? 'DISPONIBLE' : st === 'ocupada' ? 'EN SERVICIO' : 'INACTIVA';
+      const velStr = vel > 0 ? `${vel.toFixed(2)} L/s` : '—';
+
+      // Info si está ocupada
+      const infoHtml = st === 'ocupada' && p.transaccion_activa ? `
+        <div class="info-box">
+          <div class="info-label">Tiempo restante</div>
+          <div class="info-value">${tiempoRestante}s</div>
+        </div>` : '';
+
+      const delay = idx * 60;
+
+      return `
+        <div class="pump-card ${st}" style="animation-delay:${delay}ms">
+          <div class="pump-top">
+            <div class="pump-id-wrap">
+              <div class="pump-code">// BOMBA ID ${p.id_bomba.substring(0, 8)}</div>
+              <div class="pump-name">B-<span class="pump-num">${num}</span></div>
+            </div>
+            <div class="pump-status">
+              <div class="status-dot ${st}"></div>
+              <div class="status-label ${st}">${statusText}</div>
+            </div>
+          </div>
+
+          <div class="pump-body">
+            <div class="metric-row">
+              <span class="m-label">Velocidad</span>
+              <span class="m-value hi">${velStr}</span>
+            </div>
+
+            <div class="speed-gauge">
+              <div class="metric-row" style="margin-bottom:4px">
+                <span class="m-label">Estado actual</span>
+                <span class="m-value ${st === 'libre' ? 'green' : st === 'inactiva' ? 'muted' : ''}">${statusText}</span>
+              </div>
+              <div class="gauge-track">
+                <div class="gauge-fill ${st}" style="width:${st === 'ocupada' ? 100 : 0}%"></div>
+              </div>
+            </div>
+
+            ${st === 'ocupada' ? `
+              <div class="metric-row">
+                <span class="m-label">Vehículo actual</span>
+                <span class="m-value">${p.id_vehiculo_actual ? p.id_vehiculo_actual.substring(0, 8) : '—'}</span>
+              </div>
+            ` : ''}
+
+            ${infoHtml}
+          </div>
+
+          <div class="pump-footer">
+            <span class="pf-id">BOMBA</span>
+            <span class="pf-icon">${st === 'libre' ? '✅' : st === 'ocupada' ? '⛽' : '🔧'}</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  /* ── LOAD ── */
+  async function loadPumps(manual = false) {
+    try {
+      const res = await fetch(`${API}/pumps`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const pumps = data.pumps || [];
+      renderPumps(pumps);
+      if (manual) showNotif('✓ Actualizado', `${pumps.length} bombas cargadas.`);
+    } catch {
+      // demo
+      renderPumps([
+        { id_bomba:'000', estado:'libre', velocidad_litro_seg: 1, id_vehiculo_actual: null, tiempo_restante: 0 },
+      ]);
+    }
+    document.getElementById('last-update').textContent =
+      new Date().toLocaleTimeString('es-CO', { hour12: false });
+    if (autoRefresh) scheduleRefresh();
+  }
+
+  loadPumps();
+</script>
+</body>
+</html>

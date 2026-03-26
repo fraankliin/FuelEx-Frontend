@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GasFlow — Cola de Vehículos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:        #0a0c0f;
+      --surface:   #111418;
+      --border:    #1e2328;
+      --border-hi: #2e343c;
+      --accent:    #f5a623;
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --blue:      #38bdf8;
+      --muted:     #4a5568;
+      --text:      #d1d5db;
+      --text-dim:  #6b7280;
+      --mono:      'Share Tech Mono', monospace;
+      --sans:      'Barlow Condensed', sans-serif;
+      --body:      'Barlow', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: var(--body); min-height: 100vh; overflow-x: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(245,166,35,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245,166,35,.03) 1px, transparent 1px);
+      background-size: 40px 40px; pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: ''; position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.08) 2px, rgba(0,0,0,.08) 4px);
+      pointer-events: none; z-index: 0;
+    }
+    .page { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 24px 60px; }
+
+    /* TOPBAR */
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+    .logo-mark { font-family: var(--sans); font-weight: 900; font-size: 28px; letter-spacing: -1px; color: #fff; text-transform: uppercase; }
+    .logo-mark span { color: var(--accent); }
+    .logo-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+    .topbar-right { display: flex; align-items: center; gap: 16px; }
+    .topbar-status { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--green); }
+    .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse-anim 1.8s ease-in-out infinite; }
+    @keyframes pulse-anim { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.5)}50%{opacity:.6;box-shadow:0 0 0 5px rgba(34,197,94,0)} }
+
+    /* NAV */
+    .nav { display: flex; gap: 2px; margin-bottom: 48px; background: var(--surface); border: 1px solid var(--border); padding: 4px; border-radius: 4px; width: fit-content; }
+    .nav a { font-family: var(--sans); font-weight: 600; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); text-decoration: none; padding: 8px 18px; border-radius: 2px; transition: all .2s; }
+    .nav a:hover { color: var(--text); background: var(--border); }
+    .nav a.active { color: var(--bg); background: var(--accent); }
+
+    /* PAGE HEADER */
+    .page-header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 32px; margin-bottom: 40px; }
+    .page-label { font-family: var(--mono); font-size: 11px; letter-spacing: 3px; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; }
+    .page-title { font-family: var(--sans); font-weight: 900; font-size: clamp(36px,5vw,60px); line-height: .95; text-transform: uppercase; letter-spacing: -2px; color: #fff; }
+    .page-title em { font-style: normal; color: transparent; -webkit-text-stroke: 1px var(--accent); }
+
+    /* STATS STRIP */
+    .stats-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-bottom: 2px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); padding: 20px 24px; position: relative; overflow: hidden; transition: border-color .2s; }
+    .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .3s; }
+    .stat-card:hover { border-color: var(--border-hi); }
+    .stat-card:hover::before { transform: scaleX(1); }
+    .stat-label { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 8px; }
+    .stat-value { font-family: var(--sans); font-weight: 900; font-size: 40px; line-height: 1; letter-spacing: -2px; }
+    .c-accent { color: var(--accent); }
+    .c-red    { color: var(--red); }
+    .c-green  { color: var(--green); }
+    .c-blue   { color: var(--blue); }
+
+    /* TOOLBAR */
+    .toolbar { background: var(--surface); border: 1px solid var(--border); border-bottom: none; padding: 16px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .search-wrap { position: relative; flex: 1; min-width: 200px; }
+    .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+    .search-input { background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: var(--mono); font-size: 12px; padding: 9px 12px 9px 32px; outline: none; width: 100%; transition: border-color .2s; }
+    .search-input:focus { border-color: var(--accent); }
+    .search-input::placeholder { color: var(--muted); }
+
+    .filter-group { display: flex; gap: 2px; }
+    .filter-btn { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); padding: 9px 14px; cursor: pointer; text-transform: uppercase; transition: all .2s; white-space: nowrap; }
+    .filter-btn:hover { border-color: var(--border-hi); color: var(--text); }
+    .filter-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+    .btn-sm { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--text-dim); background: transparent; border: 1px solid var(--border); padding: 9px 14px; cursor: pointer; text-transform: uppercase; white-space: nowrap; transition: all .2s; }
+    .btn-sm:hover { border-color: var(--border-hi); color: var(--text); }
+
+    /* TABLE */
+    .table-panel { background: var(--surface); border: 1px solid var(--border); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    thead tr { border-bottom: 2px solid var(--border); }
+    th { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; text-align: left; padding: 14px 20px; white-space: nowrap; cursor: pointer; user-select: none; transition: color .2s; }
+    th:hover { color: var(--text); }
+    th.sorted { color: var(--accent); }
+    th .sa { margin-left: 4px; opacity:.4; font-size: 10px; }
+    th.sorted .sa { opacity: 1; }
+
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; animation: rowIn .25s ease; }
+    @keyframes rowIn { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:translateX(0)} }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,.02); }
+
+    td { font-family: var(--mono); font-size: 12px; color: var(--text); padding: 16px 20px; vertical-align: middle; }
+
+    /* position column */
+    .td-pos { width: 60px; }
+    .pos-bubble { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--sans); font-weight: 900; font-size: 14px; border: 1px solid var(--border); color: var(--text-dim); }
+    .pos-bubble.first  { background: rgba(245,166,35,.15); border-color: rgba(245,166,35,.4); color: var(--accent); }
+    .pos-bubble.second { background: rgba(56,189,248,.08); border-color: rgba(56,189,248,.3); color: var(--blue); }
+    .pos-bubble.third  { background: rgba(34,197,94,.08);  border-color: rgba(34,197,94,.3);  color: var(--green); }
+
+    .td-vehicle { min-width: 160px; }
+    .v-plate { color: #fff; font-size: 14px; letter-spacing: 2px; font-weight: bold; }
+    .v-id { color: var(--text-dim); font-size: 10px; margin-top: 3px; }
+
+    .td-time { min-width: 160px; }
+    .time-main { color: var(--text); }
+    .time-ago  { color: var(--text-dim); font-size: 10px; margin-top: 3px; }
+
+    /* empty */
+    .empty-state { padding: 70px 24px; text-align: center; }
+    .empty-icon  { font-size: 48px; margin-bottom: 16px; opacity: .3; }
+    .empty-title { font-family: var(--sans); font-weight: 700; font-size: 22px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+    .empty-sub   { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 8px; letter-spacing: 1px; }
+
+    /* table footer */
+    .table-footer { padding: 14px 24px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .table-info { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+    .last-update { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+
+    /* refresh bar */
+    .refresh-bar { height: 2px; background: var(--border); position: relative; overflow: hidden; }
+    .refresh-fill { height: 100%; background: var(--accent); opacity: .5; transition: width linear; }
+
+    /* notification */
+    .notification { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--green); padding: 16px 20px; font-family: var(--mono); font-size: 12px; color: var(--text); z-index: 100; transform: translateX(120%); transition: transform .3s ease; max-width: 280px; }
+    .notification.show { transform: translateX(0); }
+    .notification.error { border-left-color: var(--red); }
+    .notification-title { font-weight: bold; margin-bottom: 4px; color: var(--green); }
+    .notification.error .notification-title { color: var(--red); }
+
+    /* toggle */
+    .toggle-wrap { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; color: var(--text-dim); cursor: pointer; }
+    .toggle { width: 28px; height: 15px; background: var(--border); border-radius: 8px; position: relative; transition: background .2s; }
+    .toggle.on { background: var(--green); }
+    .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left .2s; }
+    .toggle.on::after { left: 15px; }
+
+    /* footer */
+    .footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .footer-txt { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a { font-family: var(--mono); font-size: 10px; color: var(--text-dim); text-decoration: none; letter-spacing: 1px; text-transform: uppercase; transition: color .2s; }
+    .footer-links a:hover { color: var(--accent); }
+
+    @media (max-width: 800px) {
+      .stats-strip { grid-template-columns: repeat(2,1fr); }
+      .page-header { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div>
+      <div class="logo-mark">Gas<span>Flow</span></div>
+      <div class="logo-sub">Sistema de Gestión de Estación</div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-status"><div class="pulse-dot"></div>SISTEMA OPERATIVO</div>
+    </div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav">
+    <a href="index.html">Dashboard</a>
+    <a href="vehicles.html">Vehículos</a>
+    <a href="queue.html" class="active">Cola</a>
+    <a href="pumps.html">Bombas</a>
+    <a href="transactions.html">Transacciones</a>
+    <a href="simulation.html">Simulación</a>
+  </nav>
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div>
+      <div class="page-label">// Módulo 02 — FIFO</div>
+      <h1 class="page-title">Cola de<br><em>Vehículos</em></h1>
+    </div>
+    <div style="text-align:right">
+      <div class="toggle-wrap" onclick="toggleAutoRefresh()" style="justify-content:flex-end;margin-bottom:10px">
+        <div class="toggle on" id="toggle-ar"></div>
+        <span id="toggle-label">AUTO-REFRESH 10s</span>
+      </div>
+      <button class="btn-sm" onclick="loadQueue(true)">↻ REFRESCAR</button>
+    </div>
+  </div>
+
+  <!-- STATS STRIP -->
+  <div class="stats-strip">
+    <div class="stat-card">
+      <div class="stat-label">Total en cola</div>
+      <div class="stat-value c-accent" id="s-total">—</div>
+      <div class="stat-sub">registros activos</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Primera posición</div>
+      <div class="stat-value c-red" id="s-first">—</div>
+      <div class="stat-sub">próximo a atender</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Posiciones</div>
+      <div class="stat-value c-green" id="s-positions">—</div>
+      <div class="stat-sub">de espera</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Actualizado</div>
+      <div class="stat-value c-blue" id="s-time">—</div>
+      <div class="stat-sub">hace segundos</div>
+    </div>
+  </div>
+
+  <!-- TOOLBAR + TABLE -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input class="search-input" id="search" placeholder="Buscar por placa..." oninput="applyFilters()" />
+    </div>
+  </div>
+
+  <!-- refresh bar -->
+  <div class="refresh-bar"><div class="refresh-fill" id="refresh-fill" style="width:100%"></div></div>
+
+  <div class="table-panel">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="td-pos">#</th>
+            <th onclick="sortBy('placa')"      id="th-placa">Placa <span class="sa">↕</span></th>
+            <th onclick="sortBy('hora_llegada')" id="th-hora" class="sorted">Hora Llegada <span class="sa">↓</span></th>
+            <th onclick="sortBy('posicion')"   id="th-pos">Posición <span class="sa">↕</span></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div id="empty-state" class="empty-state" style="display:none">
+        <div class="empty-icon">⏳</div>
+        <div class="empty-title">Cola vacía</div>
+        <div class="empty-sub">No hay vehículos esperando</div>
+      </div>
+    </div>
+
+    <div class="table-footer">
+      <div class="table-info" id="table-info">0 registros</div>
+      <div class="last-update">ÚLTIMA ACT: <span id="last-update">—</span></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-txt">GASFLOW v1.0.0 — GET /queue</div>
+    <div class="footer-links">
+      <a href="index.html">Dashboard</a>
+      <a href="vehicles.html">Vehículos</a>
+      <a href="pumps.html">Bombas</a>
+      <a href="transactions.html">Transacciones</a>
+    </div>
+  </footer>
+</div>
+
+<div class="notification" id="notif">
+  <div class="notification-title" id="notif-title"></div>
+  <div id="notif-msg"></div>
+</div>
+
+<script>
+  const API = 'http://127.0.0.1:8000';
+
+  let allItems  = [];
+  let filtered  = [];
+  let sortKey   = 'hora_llegada';
+  let sortDir   = -1;
+  let autoRefresh = true;
+  let arTimer, barTimer, barInterval;
+  const REFRESH_MS = 10000;
+  let lastUpdate = Date.now();
+
+  /* ── NOTIFICATION ── */
+  let notifTimer;
+  function showNotif(title, msg, isError = false) {
+    const el = document.getElementById('notif');
+    el.classList.toggle('error', isError);
+    document.getElementById('notif-title').textContent = title;
+    document.getElementById('notif-msg').textContent   = msg;
+    el.classList.add('show');
+    clearTimeout(notifTimer);
+    notifTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  /* ── TIME HELPERS ── */
+  function fmtTime(val) {
+    if (typeof val !== 'number') return '—';
+    // val es número de segundos en la simulación
+    const hours = Math.floor(val / 3600);
+    const mins = Math.floor((val % 3600) / 60);
+    const secs = Math.floor(val % 60);
+    return `${String(hours).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+  }
+
+  function secondsAgo(ms) {
+    const diff = Math.floor((Date.now() - ms) / 1000);
+    if (diff < 1) return 'ahora';
+    if (diff < 60) return `hace ${diff}s`;
+    return `hace ${Math.floor(diff/60)}m`;
+  }
+
+  /* ── STATS ── */
+  function updateStats() {
+    const total = allItems.length;
+    const first = allItems.length > 0 ? allItems[0].placa : '—';
+    const ago = secondsAgo(lastUpdate);
+
+    document.getElementById('s-total').textContent   = total;
+    document.getElementById('s-first').textContent   = first;
+    document.getElementById('s-positions').textContent = total;
+    document.getElementById('s-time').textContent    = ago;
+  }
+
+  /* ── SORT ── */
+  function sortBy(key) {
+    const thMap = { placa:'placa', hora_llegada:'hora', posicion:'pos' };
+    if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = 1; }
+    document.querySelectorAll('thead th').forEach(t => { t.classList.remove('sorted'); const sa = t.querySelector('.sa'); if(sa) sa.textContent='↕'; });
+    const thId = 'th-' + (thMap[key] || key);
+    const th = document.getElementById(thId);
+    if (th) { th.classList.add('sorted'); const sa = th.querySelector('.sa'); if(sa) sa.textContent = sortDir===1?'↓':'↑'; }
+    renderTable();
+  }
+
+  /* ── FILTER ── */
+  function applyFilters() {
+    const q = document.getElementById('search').value.toLowerCase();
+    filtered = allItems.filter(i => {
+      const matchSearch = !q || (i.placa || '').toLowerCase().includes(q);
+      return matchSearch;
+    });
+    renderTable();
+  }
+
+  /* ── RENDER ── */
+  function renderTable() {
+    const sorted = [...filtered].sort((a, b) => {
+      let av = a[sortKey], bv = b[sortKey];
+      if (typeof av === 'string') return av.localeCompare(bv) * sortDir;
+      return ((av ?? -Infinity) - (bv ?? -Infinity)) * sortDir;
+    });
+
+    const tbody = document.getElementById('tbody');
+    const empty = document.getElementById('empty-state');
+    document.getElementById('table-info').textContent =
+      `${sorted.length} de ${allItems.length} registro${allItems.length!==1?'s':''}`;
+
+    if (!sorted.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+    empty.style.display = 'none';
+
+    tbody.innerHTML = sorted.map((item, idx) => {
+      const pos = item.posicion || 0;
+      const posClass = pos === 1 ? 'first' : pos === 2 ? 'second' : pos === 3 ? 'third' : '';
+      const posHtml = `<div class="pos-bubble ${posClass}">${pos}</div>`;
+
+      const timeStr = fmtTime(item.hora_llegada);
+
+      return `
+        <tr>
+          <td class="td-pos">${posHtml}</td>
+          <td class="td-vehicle">
+            <div class="v-plate">${item.placa || '—'}</div>
+            <div class="v-id">ID ${item.id_vehiculo}</div>
+          </td>
+          <td class="td-time">
+            <div class="time-main">${timeStr}</div>
+          </td>
+          <td style="color:var(--accent);font-weight:bold">#${pos}</td>
+        </tr>`;
+    }).join('');
+  }
+
+  /* ── REFRESH BAR ── */
+  function startRefreshBar() {
+    clearInterval(barInterval);
+    const fill = document.getElementById('refresh-fill');
+    fill.style.transition = 'none';
+    fill.style.width = '100%';
+    setTimeout(() => {
+      fill.style.transition = `width ${REFRESH_MS}ms linear`;
+      fill.style.width = '0%';
+    }, 50);
+  }
+
+  /* ── AUTO REFRESH ── */
+  function toggleAutoRefresh() {
+    autoRefresh = !autoRefresh;
+    document.getElementById('toggle-ar').classList.toggle('on', autoRefresh);
+    document.getElementById('toggle-label').textContent = autoRefresh ? 'AUTO-REFRESH 10s' : 'AUTO-REFRESH OFF';
+    if (autoRefresh) scheduleRefresh(); else { clearTimeout(arTimer); clearInterval(barInterval); document.getElementById('refresh-fill').style.width='100%'; }
+  }
+
+  function scheduleRefresh() {
+    clearTimeout(arTimer);
+    startRefreshBar();
+    arTimer = setTimeout(() => { loadQueue(); }, REFRESH_MS);
+  }
+
+  /* ── LOAD ── */
+  async function loadQueue(manual = false) {
+    try {
+      const res = await fetch(`${API}/queue`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      
+      // La respuesta es: { queue: [...], total: N }
+      allItems = data.queue || [];
+      
+      if (manual) showNotif('✓ Actualizado', `${allItems.length} vehículos en cola.`);
+    } catch (e) {
+      if (manual) showNotif('Error', e.message, true);
+      allItems = [];
+    }
+
+    lastUpdate = Date.now();
+    updateStats();
+    applyFilters();
+    document.getElementById('last-update').textContent =
+      new Date().toLocaleTimeString('es-CO', { hour12: false });
+
+    if (autoRefresh) scheduleRefresh();
+  }
+
+  loadQueue();
+</script>
+</body>
+</html>

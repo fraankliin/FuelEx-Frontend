@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GasFlow — Vehículos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg:        #0a0c0f;
+      --surface:   #111418;
+      --surface2:  #161b22;
+      --border:    #1e2328;
+      --border-hi: #2e343c;
+      --accent:    #f5a623;
+      --accent2:   #e05c1a;
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --blue:      #38bdf8;
+      --muted:     #4a5568;
+      --text:      #d1d5db;
+      --text-dim:  #6b7280;
+      --mono:      'Share Tech Mono', monospace;
+      --sans:      'Barlow Condensed', sans-serif;
+      --body:      'Barlow', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(245,166,35,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245,166,35,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none; z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.08) 2px, rgba(0,0,0,.08) 4px);
+      pointer-events: none; z-index: 0;
+    }
+
+    .page { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 24px 60px; }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 40px;
+    }
+
+    .logo { display: flex; align-items: baseline; gap: 10px; }
+    .logo-mark { font-family: var(--sans); font-weight: 900; font-size: 28px; letter-spacing: -1px; color: #fff; text-transform: uppercase; }
+    .logo-mark span { color: var(--accent); }
+    .logo-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+
+    .topbar-status { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--green); }
+    .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.5)}50%{opacity:.6;box-shadow:0 0 0 5px rgba(34,197,94,0)}}
+
+    /* ── NAV ── */
+    .nav {
+      display: flex; gap: 2px; margin-bottom: 48px;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 4px; border-radius: 4px; width: fit-content;
+    }
+    .nav a {
+      font-family: var(--sans); font-weight: 600; font-size: 13px;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      color: var(--text-dim); text-decoration: none;
+      padding: 8px 18px; border-radius: 2px; transition: all .2s;
+    }
+    .nav a:hover { color: var(--text); background: var(--border); }
+    .nav a.active { color: var(--bg); background: var(--accent); }
+
+    /* ── PAGE HEADER ── */
+    .page-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      margin-bottom: 40px; gap: 20px;
+    }
+    .page-label { font-family: var(--mono); font-size: 11px; letter-spacing: 3px; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; }
+    .page-title { font-family: var(--sans); font-weight: 900; font-size: clamp(36px,5vw,60px); line-height: .95; text-transform: uppercase; letter-spacing: -2px; color: #fff; }
+    .page-title em { font-style: normal; color: transparent; -webkit-text-stroke: 1px var(--accent); }
+    .counter-badge {
+      font-family: var(--mono); font-size: 11px; color: var(--accent);
+      background: rgba(245,166,35,.1); border: 1px solid rgba(245,166,35,.3);
+      padding: 6px 16px; white-space: nowrap; align-self: flex-start; margin-top: 8px;
+    }
+
+    /* ── LAYOUT ── */
+    .layout { display: grid; grid-template-columns: 380px 1fr; gap: 2px; align-items: start; }
+
+    /* ── FORM PANEL ── */
+    .form-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      position: sticky; top: 20px;
+    }
+
+    .panel-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .panel-title { font-family: var(--sans); font-weight: 700; font-size: 16px; letter-spacing: 1px; text-transform: uppercase; color: #fff; }
+    .panel-sub { font-family: var(--mono); font-size: 10px; color: var(--text-dim); margin-top: 3px; letter-spacing: 1px; }
+
+    .form-body { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+
+    .field { display: flex; flex-direction: column; gap: 8px; }
+
+    .field-label {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 2px;
+      color: var(--text-dim); text-transform: uppercase;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .field-hint { font-size: 9px; color: var(--muted); letter-spacing: 0; }
+
+    .field input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 14px;
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      width: 100%;
+      letter-spacing: 1px;
+    }
+    .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(245,166,35,.1); }
+    .field input::placeholder { color: var(--muted); font-size: 12px; }
+    .field input.error { border-color: var(--red); }
+
+    .field-error { font-family: var(--mono); font-size: 10px; color: var(--red); letter-spacing: 1px; display: none; }
+    .field-error.show { display: block; }
+
+    /* Tank visual */
+    .tank-visual {
+      background: var(--bg); border: 1px solid var(--border);
+      padding: 14px 16px; margin-top: 4px;
+    }
+    .tank-bar-track { height: 8px; background: var(--border); border-radius: 1px; overflow: hidden; }
+    .tank-bar-fill { height: 100%; background: var(--accent); border-radius: 1px; transition: width .4s ease; }
+    .tank-info { display: flex; justify-content: space-between; margin-top: 8px; }
+    .tank-pct { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+    .tank-label { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .separator { border: none; border-top: 1px solid var(--border); margin: 0 -24px; }
+
+    /* espacio disponible badge */
+    .espacio-calc {
+      background: rgba(245,166,35,.05); border: 1px solid rgba(245,166,35,.2);
+      padding: 12px 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .espacio-label { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+    .espacio-value { font-family: var(--sans); font-weight: 900; font-size: 24px; color: var(--accent); letter-spacing: -1px; }
+    .espacio-unit  { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+
+    /* submit */
+    .btn-submit {
+      font-family: var(--sans); font-weight: 900; font-size: 15px;
+      letter-spacing: 3px; text-transform: uppercase;
+      color: var(--bg); background: var(--accent);
+      border: none; padding: 16px; cursor: pointer;
+      width: 100%; position: relative; overflow: hidden;
+      clip-path: polygon(6px 0%, 100% 0%, calc(100% - 6px) 100%, 0% 100%);
+      transition: transform .1s, box-shadow .2s;
+    }
+    .btn-submit::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.25) 50%, transparent 100%);
+      transform: translateX(-100%); transition: transform .5s;
+    }
+    .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(245,166,35,.3); }
+    .btn-submit:hover::before { transform: translateX(100%); }
+    .btn-submit:active { transform: translateY(0); }
+    .btn-submit:disabled { background: var(--border-hi); color: var(--text-dim); cursor: not-allowed; transform: none; }
+    .btn-submit.loading { pointer-events: none; background: var(--border-hi); color: var(--text-dim); }
+
+    /* ── SUCCESS BANNER ── */
+    .success-banner {
+      display: none;
+      background: rgba(34,197,94,.06);
+      border: 1px solid rgba(34,197,94,.3);
+      padding: 16px;
+      animation: slideDown .3s ease;
+    }
+    .success-banner.show { display: block; }
+    @keyframes slideDown { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+    .success-banner-title { font-family: var(--mono); font-size: 10px; color: var(--green); letter-spacing: 2px; margin-bottom: 10px; text-transform: uppercase; }
+    .success-banner-msg { font-family: var(--mono); font-size: 11px; color: var(--text); letter-spacing: 1px; }
+
+    /* ── TABLE PANEL ── */
+    .table-panel { background: var(--surface); border: 1px solid var(--border); }
+
+    .table-toolbar {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 12px;
+    }
+
+    .search-wrap { position: relative; flex: 1; }
+    .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+    .search-input {
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); font-family: var(--mono); font-size: 12px;
+      padding: 9px 12px 9px 32px; outline: none; width: 100%;
+      transition: border-color .2s;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-input::placeholder { color: var(--muted); }
+
+    .btn-sm {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 1px;
+      color: var(--text-dim); background: transparent;
+      border: 1px solid var(--border); padding: 9px 14px;
+      cursor: pointer; text-transform: uppercase; white-space: nowrap;
+      transition: all .2s;
+    }
+    .btn-sm:hover { border-color: var(--border-hi); color: var(--text); }
+
+    /* table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+
+    thead tr { border-bottom: 1px solid var(--border); }
+    th {
+      font-family: var(--mono); font-size: 9px; letter-spacing: 2px;
+      color: var(--text-dim); text-transform: uppercase; text-align: left;
+      padding: 14px 16px; white-space: nowrap; cursor: pointer;
+      user-select: none; transition: color .2s;
+    }
+    th:hover { color: var(--text); }
+    th.sorted { color: var(--accent); }
+    th .sort-arrow { margin-left: 4px; opacity: .5; }
+    th.sorted .sort-arrow { opacity: 1; }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .15s;
+      animation: rowIn .25s ease;
+    }
+    @keyframes rowIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,.02); }
+
+    td { font-family: var(--mono); font-size: 12px; color: var(--text); padding: 14px 16px; vertical-align: middle; }
+
+    .td-id      { color: var(--text-dim); font-size: 11px; }
+    .td-plate   { color: #fff; font-size: 14px; letter-spacing: 2px; font-weight: bold; }
+    .td-tank    { color: var(--blue); }
+
+    .tank-mini { display: flex; align-items: center; gap: 10px; }
+    .tank-mini-track { width: 80px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .tank-mini-fill  { height: 100%; border-radius: 2px; transition: width .5s; }
+
+    .td-timestamp { font-size: 10px; color: var(--text-dim); }
+
+    /* empty state */
+    .empty-state {
+      padding: 60px 24px; text-align: center;
+    }
+    .empty-icon { font-size: 40px; margin-bottom: 16px; opacity: .4; }
+    .empty-title { font-family: var(--sans); font-weight: 700; font-size: 20px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+    .empty-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 8px; letter-spacing: 1px; }
+
+    /* pagination */
+    .table-footer {
+      padding: 14px 24px;
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .table-info { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+    .pagination { display: flex; gap: 4px; }
+    .page-btn {
+      font-family: var(--mono); font-size: 11px;
+      color: var(--text-dim); background: transparent;
+      border: 1px solid var(--border); padding: 6px 12px;
+      cursor: pointer; transition: all .2s;
+    }
+    .page-btn:hover { border-color: var(--border-hi); color: var(--text); }
+    .page-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+    .page-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+    /* ── NOTIFICATION ── */
+    .notification {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 3px solid var(--green);
+      padding: 16px 20px; font-family: var(--mono); font-size: 12px;
+      color: var(--text); z-index: 100;
+      transform: translateX(120%); transition: transform .3s ease; max-width: 300px;
+    }
+    .notification.show { transform: translateX(0); }
+    .notification.error { border-left-color: var(--red); }
+    .notification-title { font-weight: bold; margin-bottom: 4px; color: var(--green); }
+    .notification.error .notification-title { color: var(--red); }
+
+    /* ── FOOTER ── */
+    .footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .footer-txt { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a { font-family: var(--mono); font-size: 10px; color: var(--text-dim); text-decoration: none; letter-spacing: 1px; text-transform: uppercase; transition: color .2s; }
+    .footer-links a:hover { color: var(--accent); }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .form-panel { position: static; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="logo">
+      <div>
+        <div class="logo-mark">Gas<span>Flow</span></div>
+        <div class="logo-sub">Sistema de Gestión de Estación</div>
+      </div>
+    </div>
+    <div class="topbar-status"><div class="pulse-dot"></div>SISTEMA OPERATIVO</div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav">
+    <a href="index.html">Dashboard</a>
+    <a href="vehicles.html" class="active">Vehículos</a>
+    <a href="queue.html">Cola</a>
+    <a href="pumps.html">Bombas</a>
+    <a href="transactions.html">Transacciones</a>
+    <a href="simulation.html">Simulación</a>
+  </nav>
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div>
+      <div class="page-label">// Módulo 01</div>
+      <h1 class="page-title">Gestión de<br><em>Vehículos</em></h1>
+    </div>
+    <div class="counter-badge" id="counter-badge">0 REGISTRADOS</div>
+  </div>
+
+  <!-- LAYOUT -->
+  <div class="layout">
+
+    <!-- FORM PANEL -->
+    <aside class="form-panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Registrar Vehículo</div>
+          <div class="panel-sub">// POST /vehicles</div>
+        </div>
+      </div>
+
+      <div class="form-body">
+
+        <!-- Placa -->
+        <div class="field">
+          <label class="field-label" for="f-placa">
+            Placa
+            <span class="field-hint">ej: ABC-123</span>
+          </label>
+          <input type="text" id="f-placa" placeholder="ABC-123" maxlength="10"
+                 oninput="this.value=this.value.toUpperCase()" />
+          <div class="field-error" id="err-placa">La placa es requerida</div>
+        </div>
+
+        <hr class="separator" />
+
+        <!-- Capacidad + Nivel actual -->
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label" for="f-cap">
+              Capacidad<br><span class="field-hint">litros</span>
+            </label>
+            <input type="number" id="f-cap" placeholder="60" min="1"
+                   oninput="updateTank()" />
+            <div class="field-error" id="err-cap">Requerido</div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="f-nivel">
+              Nivel actual<br><span class="field-hint">litros</span>
+            </label>
+            <input type="number" id="f-nivel" placeholder="20" min="0"
+                   oninput="updateTank()" />
+            <div class="field-error" id="err-nivel">Requerido</div>
+          </div>
+        </div>
+
+        <!-- Tank visual -->
+        <div class="tank-visual">
+          <div class="tank-bar-track">
+            <div class="tank-bar-fill" id="tank-fill" style="width:0%"></div>
+          </div>
+          <div class="tank-info">
+            <span class="tank-pct" id="tank-pct">0%</span>
+            <span class="tank-label" id="tank-detail">— / — L</span>
+          </div>
+        </div>
+
+        <!-- Espacio disponible (calculado, solo visual) -->
+        <div class="espacio-calc">
+          <div>
+            <div class="espacio-label">ESPACIO DISPONIBLE</div>
+            <div class="espacio-label" style="color:var(--muted);font-size:9px;margin-top:2px;">CAPACIDAD − NIVEL ACTUAL</div>
+          </div>
+          <div>
+            <span class="espacio-value" id="espacio-val">—</span>
+            <span class="espacio-unit"> L</span>
+          </div>
+        </div>
+
+        <!-- Banner de éxito -->
+        <div class="success-banner" id="success-banner">
+          <div class="success-banner-title">✓ VEHÍCULO REGISTRADO</div>
+          <div class="success-banner-msg" id="success-msg">—</div>
+        </div>
+
+        <button class="btn-submit" id="btn-submit" onclick="submitVehicle()">
+          ⛽ REGISTRAR VEHÍCULO
+        </button>
+
+      </div>
+    </aside>
+
+    <!-- TABLE PANEL -->
+    <section class="table-panel">
+      <div class="table-toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input class="search-input" id="search" placeholder="Buscar por placa..." oninput="filterTable()" />
+        </div>
+        <button class="btn-sm" onclick="loadVehicles()">↻ RECARGAR</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="sortBy('id_vehiculo')" id="th-id">ID <span class="sort-arrow">↕</span></th>
+              <th onclick="sortBy('placa')" id="th-placa">Placa <span class="sort-arrow">↕</span></th>
+              <th onclick="sortBy('capacidad_tanque')" id="th-cap">Capacidad <span class="sort-arrow">↕</span></th>
+              <th onclick="sortBy('nivel_actual')" id="th-nivel">Nivel Actual <span class="sort-arrow">↕</span></th>
+              <th>Espacio</th>
+              <th onclick="sortBy('created_at')" id="th-fecha">Fecha <span class="sort-arrow">↕</span></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div id="empty-state" class="empty-state" style="display:none">
+          <div class="empty-icon">🚗</div>
+          <div class="empty-title">Sin vehículos registrados</div>
+          <div class="empty-sub">Registra el primer vehículo usando el formulario</div>
+        </div>
+      </div>
+
+      <div class="table-footer">
+        <div class="table-info" id="table-info">0 registros</div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </section>
+
+  </div><!-- /layout -->
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="footer-txt">GASFLOW v1.0.0 — <span id="api-base">localhost:8000</span></div>
+    <div class="footer-links">
+      <a href="index.html">Dashboard</a>
+      <a href="queue.html">Cola</a>
+      <a href="pumps.html">Bombas</a>
+      <a href="transactions.html">Transacciones</a>
+    </div>
+  </footer>
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notification" id="notif">
+  <div class="notification-title" id="notif-title"></div>
+  <div id="notif-msg"></div>
+</div>
+
+<script>
+  const API = 'http://127.0.0.1:8000';
+
+  /* ── STATE ── */
+  let vehicles  = [];
+  let filtered  = [];
+  let sortKey   = 'created_at';
+  let sortDir   = -1;
+  let page      = 1;
+  const PAGE_SIZE = 10;
+
+  /* ── NOTIFICATION ── */
+  let notifTimer;
+  function showNotif(title, msg, isError = false) {
+    const el = document.getElementById('notif');
+    el.classList.toggle('error', isError);
+    document.getElementById('notif-title').textContent = title;
+    document.getElementById('notif-msg').textContent   = msg;
+    el.classList.add('show');
+    clearTimeout(notifTimer);
+    notifTimer = setTimeout(() => el.classList.remove('show'), 4000);
+  }
+
+  /* ── TANK VISUAL ── */
+  function updateTank() {
+    const cap   = parseFloat(document.getElementById('f-cap').value)   || 0;
+    const nivel = parseFloat(document.getElementById('f-nivel').value) || 0;
+    const pct   = cap > 0 ? Math.min(100, (nivel / cap) * 100) : 0;
+    const espacio = cap > 0 ? Math.max(0, cap - nivel) : 0;
+
+    document.getElementById('tank-fill').style.width = `${pct}%`;
+    document.getElementById('tank-fill').style.background =
+      pct > 80 ? 'var(--green)' : pct > 40 ? 'var(--accent)' : 'var(--red)';
+    document.getElementById('tank-pct').textContent    = `${pct.toFixed(0)}%`;
+    document.getElementById('tank-detail').textContent = `${nivel} / ${cap} L`;
+    document.getElementById('espacio-val').textContent  = cap > 0 ? espacio.toFixed(1) : '—';
+  }
+
+  /* ── VALIDATION ── */
+  function validate() {
+    let ok = true;
+    const placa  = document.getElementById('f-placa').value.trim();
+    const cap    = parseFloat(document.getElementById('f-cap').value);
+    const nivel  = parseFloat(document.getElementById('f-nivel').value);
+
+    const setErr = (errId, inputId, msg, show) => {
+      const errEl   = document.getElementById(errId);
+      const inputEl = document.getElementById(inputId);
+      if (errEl)   { errEl.textContent = msg; errEl.classList.toggle('show', show); }
+      if (inputEl) { inputEl.classList.toggle('error', show); }
+    };
+
+    // placa
+    if (!placa)             { setErr('err-placa','f-placa','La placa es requerida', true);   ok = false; }
+    else if (placa.length < 3) { setErr('err-placa','f-placa','Mínimo 3 caracteres', true); ok = false; }
+    else                    { setErr('err-placa','f-placa','', false); }
+
+    // capacidad
+    if (!cap || isNaN(cap) || cap <= 0) { setErr('err-cap','f-cap','Debe ser > 0', true);   ok = false; }
+    else                                { setErr('err-cap','f-cap','', false); }
+
+    // nivel
+    if (isNaN(nivel) || nivel < 0)       { setErr('err-nivel','f-nivel','Mín. 0 litros', true);    ok = false; }
+    else if (cap > 0 && nivel >= cap)    { setErr('err-nivel','f-nivel','No puede igualar/superar capacidad', true); ok = false; }
+    else                                 { setErr('err-nivel','f-nivel','', false); }
+
+    return ok;
+  }
+
+  /* ── SUBMIT ── */
+  async function submitVehicle() {
+    if (!validate()) return;
+
+    const btn = document.getElementById('btn-submit');
+    btn.classList.add('loading');
+    btn.textContent = 'PROCESANDO...';
+
+    const body = {
+      placa:            document.getElementById('f-placa').value.trim(),
+      capacidad_tanque: parseFloat(document.getElementById('f-cap').value),
+      nivel_actual:     parseFloat(document.getElementById('f-nivel').value),
+    };
+
+    try {
+      const res = await fetch(`${API}/vehicles`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(body),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const msg = Array.isArray(err.detail)
+          ? err.detail.map(e => e.msg).join(' | ')
+          : (err.detail || `HTTP ${res.status}`);
+        throw new Error(msg);
+      }
+
+      const data = await res.json();
+      showNotif('✓ Registrado', `${body.placa} — ${body.capacidad_tanque}L`);
+
+      // Mostrar banner de éxito
+      document.getElementById('success-msg').textContent = `Placa: ${data.placa} | Cap: ${data.capacidad_tanque}L`;
+      document.getElementById('success-banner').classList.add('show');
+
+      resetForm();
+      loadVehicles();
+    } catch (e) {
+      showNotif('Error al registrar', e.message, true);
+    } finally {
+      btn.classList.remove('loading');
+      btn.textContent = '⛽ REGISTRAR VEHÍCULO';
+    }
+  }
+
+  /* ── RESET FORM ── */
+  function resetForm() {
+    ['f-placa','f-cap','f-nivel'].forEach(id => {
+      const el = document.getElementById(id);
+      el.value = '';
+      el.classList.remove('error');
+    });
+    ['err-placa','err-cap','err-nivel'].forEach(id =>
+      document.getElementById(id).classList.remove('show'));
+    document.getElementById('tank-fill').style.width = '0%';
+    document.getElementById('tank-pct').textContent = '0%';
+    document.getElementById('tank-detail').textContent = '— / — L';
+    document.getElementById('espacio-val').textContent = '—';
+    document.getElementById('success-banner').classList.remove('show');
+  }
+
+  /* ── SORT ── */
+  function sortBy(key) {
+    if (sortKey === key) sortDir *= -1;
+    else { sortKey = key; sortDir = -1; }
+    document.querySelectorAll('th').forEach(th => th.classList.remove('sorted'));
+    const thMap = { id_vehiculo: 'id', capacidad_tanque: 'cap', nivel_actual: 'nivel', placa: 'placa', created_at: 'fecha' };
+    document.getElementById(`th-${thMap[key] || key}`)?.classList.add('sorted');
+    page = 1;
+    renderTable();
+  }
+
+  /* ── FILTER ── */
+  function filterTable() {
+    const q = document.getElementById('search').value.toLowerCase();
+    filtered = vehicles.filter(v => (v.placa || '').toLowerCase().includes(q));
+    page = 1;
+    renderTable();
+  }
+
+  /* ── RENDER ── */
+  function renderTable() {
+    const sorted = [...filtered].sort((a, b) => {
+      const av = a[sortKey] ?? ''; 
+      const bv = b[sortKey] ?? '';
+      
+      // Manejo especial para fechas
+      if (sortKey === 'created_at') {
+        const dateA = new Date(av);
+        const dateB = new Date(bv);
+        return (dateA - dateB) * sortDir;
+      }
+      
+      return typeof av === 'string'
+        ? av.localeCompare(bv) * sortDir
+        : (av - bv) * sortDir;
+    });
+
+    const total = sorted.length;
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    page = Math.min(page, pages);
+    const slice = sorted.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
+
+    document.getElementById('table-info').textContent =
+      `${total} registro${total !== 1 ? 's' : ''}`;
+    document.getElementById('counter-badge').textContent =
+      `${vehicles.length} REGISTRADO${vehicles.length !== 1 ? 'S' : ''}`;
+
+    const tbody = document.getElementById('tbody');
+    const empty = document.getElementById('empty-state');
+
+    if (!slice.length) {
+      tbody.innerHTML = '';
+      empty.style.display = 'block';
+      document.getElementById('pagination').innerHTML = '';
+      return;
+    }
+    empty.style.display = 'none';
+
+    tbody.innerHTML = slice.map(v => {
+      const cap    = v.capacidad_tanque || 0;
+      const nivel  = v.nivel_actual     || 0;
+      const pct    = cap > 0 ? Math.min(100, (nivel / cap) * 100) : 0;
+      const fill   = pct > 80 ? 'var(--green)' : pct > 40 ? 'var(--accent)' : 'var(--red)';
+      const espacio = Math.max(0, cap - nivel);
+      
+      // Formatear fecha
+      const fecha = new Date(v.created_at);
+      const fechaStr = fecha.toLocaleDateString('es-CO', { 
+        year: 'numeric', month: '2-digit', day: '2-digit', 
+        hour: '2-digit', minute: '2-digit' 
+      });
+
+      return `
+        <tr>
+          <td class="td-id">#${String(v.id_vehiculo.substring(0, 8)).toUpperCase()}</td>
+          <td class="td-plate">${v.placa || '—'}</td>
+          <td class="td-tank">${cap} L</td>
+          <td>
+            <div class="tank-mini">
+              <div class="tank-mini-track">
+                <div class="tank-mini-fill" style="width:${pct}%;background:${fill}"></div>
+              </div>
+              <span style="font-family:var(--mono);font-size:11px;color:${fill}">${nivel} L</span>
+            </div>
+          </td>
+          <td style="color:var(--accent);font-family:var(--mono);font-size:12px">${espacio.toFixed(1)} L</td>
+          <td class="td-timestamp">${fechaStr}</td>
+        </tr>`;
+    }).join('');
+
+    /* pagination */
+    const pg = document.getElementById('pagination');
+    if (pages <= 1) { pg.innerHTML = ''; return; }
+    let html = `<button class="page-btn" onclick="goPage(${page-1})" ${page===1?'disabled':''}>←</button>`;
+    for (let i = 1; i <= pages; i++)
+      html += `<button class="page-btn ${i===page?'active':''}" onclick="goPage(${i})">${i}</button>`;
+    html += `<button class="page-btn" onclick="goPage(${page+1})" ${page===pages?'disabled':''}>→</button>`;
+    pg.innerHTML = html;
+  }
+
+  function goPage(p) { page = p; renderTable(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+  /* ── LOAD ── */
+  async function loadVehicles() {
+    try {
+      const res = await fetch(`${API}/vehicles`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      vehicles = await res.json();
+      filtered = [...vehicles];
+      renderTable();
+    } catch {
+      vehicles = [];
+      filtered = [];
+      renderTable();
+    }
+  }
+
+  loadVehicles();
+</script>
+</body>
+</html>
